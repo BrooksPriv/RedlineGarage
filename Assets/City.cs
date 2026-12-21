@@ -22,7 +22,7 @@ public partial class Diorama {
     }
     Transform[] traffic=new Transform[10],train=new Transform[3],drops=new Transform[70];
     Person[] walkers=new Person[5],staff=new Person[6];
-    Transform rain;
+    Transform rain,raceSign;
     Mesh crown;
     Mesh Foliage(){
         if(crown)return crown;
@@ -212,9 +212,11 @@ public partial class Diorama {
         Sign(t,"OFFICE",Teal,-5.91f,3.05f,-.74f,.153f);
         Box(t,Dark,-8.55f,1.88f,-6.75f,.19f,3.76f,.19f);
         Sign(t,"D17",Coral,-8.55f,3.56f,-6.75f,.203f);
-        Sign(t,"RACE",Dark,2.5f,2.44f,-6.87f,.133f);
-        Box(t,Dark,2.5f,1.06f,-6.85f,.14f,2.12f,.14f);
-        for(int i=0;i<10;i++)Box(t,i%2==0?Light:Dark,1.53f+i*.21f,3,-6.92f,.208f,.24f,.16f);
+        raceSign=Group("Sprint sign",world);
+        Sign(raceSign,"RACE",Dark,2.5f,2.44f,-6.87f,.133f);
+        Box(raceSign,Dark,2.5f,1.06f,-6.85f,.14f,2.12f,.14f);
+        for(int i=0;i<10;i++)Box(raceSign,i%2==0?Light:Dark,1.53f+i*.21f,3,-6.92f,.208f,.24f,.16f);
+        Bake(raceSign);
         Bake(t);
     }
 }

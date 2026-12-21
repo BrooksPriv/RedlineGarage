@@ -84,7 +84,7 @@ public partial class Diorama {
                 Box(seg,z%6==0?Light:Red,a*5.3f,.07f,0,.5f,.17f,length+.18f);
                 if(z%12==0){
                     Box(seg,Dark,a*8,1,0,.43f,2,.43f);
-                    Box(seg,"328F79",a*8,2.64f,0,2.26f,2.86f,2.26f);
+                    Box(seg,"328F79",a*8,2.64f,0,2.26f,2.86f,2.26f).GetComponent<MeshFilter>().sharedMesh=Foliage();
                 }
             }
             if(z==1200)for(int i=0;i<10;i++)Box(seg,i%2==0?Light:Dark,i-4.5f,.035f,0,1,.055f,1);

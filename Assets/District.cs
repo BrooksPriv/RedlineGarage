@@ -7,6 +7,7 @@ public partial class Diorama {
         if(second!=s.clock){second=s.clock;tick=t;}
         Customers(s,t);Idle(s,t);
         for(int i=0;i<s.Bays;i++)Service(s,i,t);
+        raceSign.gameObject.SetActive(!collection);
         if(collection){
             if(project==null||project.model!=preview||project.paint!=Paint[s.paint]){
                 if(project!=null)Clear(project.root);
@@ -15,7 +16,7 @@ public partial class Diorama {
             bool owned=preview==s.selected&&s.owned!=0;
             project.Tune(owned?s.Mod(0):0,owned?s.Mod(1):0,owned?s.Mod(2):0);
             project.root.position=V(1,.07f,-4.55f);
-            project.root.rotation=Quaternion.Euler(0,160+15*Mathf.Sin(t*.53f),0);
+            project.root.rotation=Quaternion.Euler(0,193+15*Mathf.Sin(t*.53f),0);
             project.hood.localRotation=Quaternion.Euler(owned&&s.Mod(0)+s.Mod(2)>0?-61:0,0,0);
         }
         if(project!=null)project.root.gameObject.SetActive(collection);
@@ -37,7 +38,7 @@ public partial class Diorama {
         sun.transform.rotation=Quaternion.Euler(29+day*24,-41+Mathf.Sin(phase*6.283f)*61,0);
         sun.intensity=(.36f+.355f*day)*(wet?.56f:1);
         sun.color=Color.Lerp(Tint("829BF8"),Tint("FFE9BD"),Mathf.Clamp01(day*1.6f));
-        RenderSettings.ambientLight=Color.Lerp(Tint("485784"),Tint("818796"),day);
+        RenderSettings.ambientLight=Color.Lerp(Tint("576995"),Tint("818796"),day);
         foreach(var light in lamps){
             light.SetColor("_EmissionColor",Tint("FFD593")*(1-day)*.85f);
         }
