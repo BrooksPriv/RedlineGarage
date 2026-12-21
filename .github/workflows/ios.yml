@@ -2,6 +2,13 @@ name: Build iPhone IPA
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: macOS runner with Xcode 26.3
+        type: choice
+        options:
+          - macos-15
+          - macos-15-intel
+        default: macos-15
       asset:
         description: GitHub release asset ID for the Unity iOS export
         required: true
@@ -12,7 +19,7 @@ permissions:
   contents: write # Needed to access an unpublished release
 jobs:
   iphone:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 60
