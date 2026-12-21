@@ -26,7 +26,41 @@ public static class BlockCheck {
         s=Reload();scene.Show(s);
         if(s.orders[2]?.job!=7||s.orders[0]!=null||s.Count!=1)throw new System.Exception("Save reload");
         for(int i=0;i<700;i++){s.Tick(s.clock+1);scene.Show(s);}
+        Routes(scene);
         Debug.Log("Block check complete");
+    }
+    // Separating-axis check for the customer and passing-traffic footprints.
+    static bool Overlap(Transform a,Transform b){
+        var delta=b.position-a.position;
+        if(delta.sqrMagnitude>25)return false;
+        float Half(Transform t,Vector3 n)=>1.09f*Mathf.Abs(Vector3.Dot(t.right,n))+2.12f*Mathf.Abs(Vector3.Dot(t.forward,n));
+        bool Separate(Vector3 n)=>Mathf.Abs(Vector3.Dot(delta,n))>=Half(a,n)+Half(b,n);
+        return !Separate(a.forward)&&!Separate(a.right)&&!Separate(b.right)&&!Separate(b.forward);
+    }
+    static void Routes(Diorama scene){
+        var s=new Shop{tutorial=0,employees=6,rating=5,levels=new[]{300,300,300},offers=new[]{2,8,5}};
+        s.Tick(500);scene.Show(s);
+        var root=GameObject.Find("Dock 17").transform;
+        var cars=new System.Collections.Generic.List<Transform>();
+        int crossed=0;
+        for(int t=0;t<2000;t++){
+            for(int w=0;w<3;w++)s.Start((w+1)%3,w);
+            s.Tick(501+t);scene.Show(s);
+            cars.Clear();
+            foreach(Transform child in root){
+                if(!child.gameObject.activeSelf)continue;
+                if(child.name=="Customer"||child.name.StartsWith("Shell"))cars.Add(child);
+            }
+            foreach(var a in cars){
+                if(a.name!="Customer")continue;
+                if(a.position.z>5)throw new System.Exception("Route left service zone");
+                if(Mathf.Abs(a.position.x+15)<4)crossed++;
+                foreach(var b in cars)if(a!=b&&Overlap(a,b))
+                    throw new System.Exception("Contact at "+t+" between "+a.position+" and "+b.position);
+            }
+        }
+        if(crossed==0||s.done<6)throw new System.Exception("Traffic stopped");
+        Debug.Log("Route check completed "+s.done+" jobs");
     }
     public static void Linux(){
         GarageBuild.Setup();

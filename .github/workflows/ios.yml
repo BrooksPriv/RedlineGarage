@@ -34,8 +34,14 @@ jobs:
           SHA256: ${{ inputs.sha256 }}
         run: |
           [[ "$ASSET" =~ ^[0-9]+$ && "$SHA256" =~ ^[a-f0-9]{64}$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET" -H 'Accept: application/octet-stream' > export.tar.gz
-          echo "$SHA256  export.tar.gz" | shasum -a 256 -c -
+          for attempt in 1 2 3 4; do
+            if gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET" -H 'Accept: application/octet-stream' > export.tar.gz &&
+               echo "$SHA256  export.tar.gz" | shasum -a 256 -c -; then
+              break
+            fi
+            if [[ $attempt == 4 ]]; then exit 1; fi
+            sleep $((attempt * 5))
+          done
           mkdir -p Build
           tar -xzf export.tar.gz -C Build
       - name: Compile and package for iPhone
