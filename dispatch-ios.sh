@@ -14,4 +14,4 @@ tag="ios-export-$(date +%s)"
 gh release create "$tag" Build/export.tar.gz --draft --title "$tag" --notes 'Temporary Unity export for GitHub Actions'
 asset=$(gh release view "$tag" --json assets --jq '.assets[0].apiUrl | split("/") | last')
 echo "Remove the draft after the build with gh release delete $tag --yes"
-gh workflow run ios.yml -f "asset=$asset" -f "sha256=$digest"
+gh workflow run ios.yml -f "asset=$asset" -f runner=macos-15-intel -f "sha256=$digest"

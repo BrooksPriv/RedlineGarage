@@ -16,14 +16,14 @@ public class Shop {
     public static readonly int[] Cost={280,470,720,1200,2300,4500};
     public double cash=320,rating=1;
     public int tools,employees=1,done,fans,wins,parts,owned,selected,paint,logo,seed=107,lastStars,lastPay;
-    public int[] xp=new int[24],mods=new int[18],offers={0,2,1};
+    public int[] xp=new int[24],mods=new int[18],offers={0,2,1,3,5};
     public long clock,rareAt;
     public double[] stamina={100,100,100,100,100,100};
-    public int Revenue(int j,int stars)=>(int)(Quote(j)*(.52+.12*stars)*(1+Math.Min(.5,fans*.0005)));
+    public int Revenue(int j,int stars)=>(Land(5)?25:0)+(int)((Land(6)&&j>=16?1.2:1)*Quote(j)*(.52+.12*stars)*(1+Math.Min(.5,fans*.0005)));
     public string brand="";
     public bool auto;
     [Serializable] public class Order {
-        public int job,worker,quality,duration;
+        public int job,worker,quality,duration,slot;
         public long end;
     }
     public Order[] orders=new Order[3];
@@ -43,12 +43,17 @@ public class Shop {
         return "";
     }
     int Roll(int n){seed=(int)((48271L*seed)%2147483647);return seed%n;}
+    public static int Customer(int j,int slot)=>j==3?3:j==5?4:Model(j);
+    public void UpgradeSave(){
+        if(offers.Length==3)offers=new[]{offers[0],offers[1],offers[2],3,5};
+    }
     public static int Model(int j)=>j>=16?5:j>=7?3+j%3:j%3;
     public void Refresh(int i){
         if(offers[i]>=16)rareAt=clock+7200;
         int j=Roll(7);
         if(i==2&&rating>=4&&clock>=rareAt)j=16+Roll(6);
         else if(i>0&&rating>=3&&Roll(100)<(i==2?100:40)+Math.Min(40,fans/10))j=7+Roll(9);
+        if(i>=3&&rating<3)j=i==3?3:5;
         if(i==0&&j>=4)j=Roll(4);
         offers[i]=j;
     }
@@ -73,22 +78,26 @@ public class Shop {
         if(q>0&&cash<Fee(j,q))return "Short on cash";
         return "";
     }
-    public bool Start(int slot,int w,int q){
+    public bool Start(int slot,int w,int q,int bay=-1){
+        if(bay>=Bays||bay>=0&&orders[bay]!=null)return false;
         int j=offers[slot];
         if(Block(j,w,q)!="")return false;
         cash-=Fee(j,q);
         int t=TimeFor(j,w);
-        orders[Empty]=new Order{job=j,worker=w,quality=q,duration=t,end=clock+t};
+        orders[bay<0?Empty:bay]=new Order{slot=slot,job=j,worker=w,quality=q,duration=t,end=clock+t};
         Refresh(slot);return true;
+    }
+    public int Stars(Order o){
+        int j=o.job,w=o.worker,f=Field(j);
+        int score=Skill(w,f)+o.quality*16+(o.duration<=Target(j)?18:-8)+(w==3?12:w==1?-8:0)+(Has(5)&&f==1?8:0);
+        return Math.Max(1,Math.Min(j>=16&&o.duration>Target(j)?2:5,score/18));
     }
     void Finish(Order o){
         int j=o.job,w=o.worker,f=Field(j);
-        int score=Skill(w,f)+o.quality*16+(o.duration<=Target(j)?18:-8)+(w==3?12:w==1?-8:0)+(Has(5)&&f==1?8:0);
-        lastStars=Math.Max(1,Math.Min(5,score/18));
-        if(j>=16&&o.duration>Target(j))lastStars=Math.Min(2,lastStars);
+        lastStars=Stars(o);
         rating=Math.Max(1,Math.Min(5,rating+Math.Max(-.25,Math.Min(.35,(lastStars-rating)*.24))));
         lastPay=Revenue(j,lastStars);
-        cash+=lastPay; done++; parts+=w==4?3:1;
+        cash+=lastPay; done++; parts+=(w==4?3:1)+(Land(4)?1:0);
         xp[w*4+f]+=w!=0&&!Free(0)?3:2;
     }
     public void Tick(long now){
@@ -120,8 +129,8 @@ public class Shop {
     }
     public bool Select(int i){
         if((owned&(1<<i))==0){
-            if(cash<Cost[i])return false;
-            cash-=Cost[i];owned|=1<<i;
+            if(cash<BuyPrice(i))return false;
+            cash-=BuyPrice(i);owned|=1<<i;
         }
         selected=i;return true;
     }
@@ -144,12 +153,28 @@ public class Shop {
     }
     public int Prize(bool win){
         int amount=win?450+Math.Min(10,wins)*60:85;
-        cash+=amount;fans+=win?75:8;
+        if(win&&Land(8))amount+=150;
+        cash+=amount;fans+=(win?75:8)*(Land(7)?3:2)/2;
         if(win){
             wins++;parts+=4;
             if(offers[1]<7)offers[1]=14;
         }
         return amount;
+    }
+    public int lots;
+    public static readonly string[] Titles={"Body & paint","Tuning & dyno","Machine shop","Used-car dealer","Parts warehouse","Detail center","Restoration barn","Racing HQ","Test track"};
+    public static readonly string[] Benefits={"Includes the paint booth","Includes a dyno","Includes the crane and CNC mill","25% off car purchases","One extra part per job","$25 detailing fee per job","20% more for rare commissions","50% more fans per race","$150 bonus for winning a sprint"};
+    public static readonly int[] LandCost={950,2300,4350,1250,1700,1450,5100,7200,9600};
+    public bool Land(int i)=>(lots&(1<<i))!=0;
+    public int BuyPrice(int i)=>Land(3)?Cost[i]*3/4:Cost[i];
+    public string Stage=>Land(7)?"Racing headquarters":Bays==3?"Auto complex":Has(5)||Land(2)?"Performance garage":Bays>1||Has(1)?"Neighborhood shop":"Backyard mechanic";
+    public bool BuyLot(int i){
+        if(i<0||i>=Titles.Length||Land(i)||cash<LandCost[i]||i==7&&Bays<3||i==8&&!Land(7))return false;
+        lots|=1<<i;cash-=LandCost[i];
+        if(i==0)tools|=4;
+        if(i==1)tools|=32;
+        if(i==2)tools|=80;
+        return true;
     }
 }
 

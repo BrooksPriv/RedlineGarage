@@ -7,7 +7,7 @@ public class Redline : MonoBehaviour {
     Shop s;
     Diorama scene;
     Sprint race;
-    int page,slot,worker,quality=1,list,market,sell=-1;
+    int preferred=-1,page=-1,slot,worker,quality=1,list,market,sell=-1;
     bool inspected,paused,held;
     float h,scale,until,saveAt;
     string note="",result="",draft="Redline";
@@ -25,10 +25,11 @@ public class Redline : MonoBehaviour {
             if(!File.Exists(file))continue;
             try{
                 var loaded=JsonUtility.FromJson<Shop>(File.ReadAllText(file));
-                if(loaded!=null&&loaded.seed>0&&loaded.orders?.Length==3&&loaded.offers?.Length==3){s=loaded;break;}
+                if(loaded!=null&&loaded.seed>0&&loaded.orders?.Length==3&&(loaded.offers?.Length==3||loaded.offers?.Length==5)){s=loaded;break;}
             }catch(Exception e){Debug.LogWarning(e.Message);}
         }
-        if(s==null)s=new Shop();
+        if(s==null)s=new Shop{employees=7};
+        s.UpgradeSave();
         market=s.selected;
         scene=new Diorama(GetComponent<Camera>(),paintShader);
         Resume();
@@ -62,10 +63,51 @@ public class Redline : MonoBehaviour {
         scale=Mathf.Min(Screen.safeArea.width/390f,Screen.safeArea.height/680f);
         h=Screen.safeArea.height/scale;
         if(race==null){
-            scene.Show(s,s.offers[slot],page>=3,(h+335)/(2*h));return;
+            scene.Show(s,page==3?market:s.selected,page==3||page==4,
+                page<0?.5f:.5f+151*scale/Screen.height);
+            Interact();return;
         }
         held=!paused&&(Input.GetMouseButton(0)||Input.touchCount>0||Input.GetKey(KeyCode.Space));
         scene.Drive(race);
+    }
+    Vector2 dragStart,previous;
+    bool dragging,moved;
+    void Interact(){
+        var pos=(Vector2)Input.mousePosition;
+        var safe=Screen.safeArea;
+        float top=(safe.yMax-pos.y)/scale;
+        if(Input.GetMouseButtonDown(0)){
+            dragging=top>81&&top<h-(page<0?109:373);
+            moved=false;dragStart=previous=pos;
+        }
+        if(Input.touchCount==2){
+            Touch a=Input.GetTouch(0),b=Input.GetTouch(1);
+            float d=Vector2.Distance(a.position,b.position);
+            scene.zoom=Mathf.Clamp(scene.zoom*Vector2.Distance(a.position-a.deltaPosition,b.position-b.deltaPosition)/Mathf.Max(d,1),.45f,1.62f);
+            dragging=false;return;
+        }
+        scene.zoom=Mathf.Clamp(scene.zoom-Input.mouseScrollDelta.y*.081f,.45f,1.62f);
+        if(!dragging)return;
+        if(Vector2.Distance(pos,dragStart)>8*scale)moved=true;
+        if(moved&&page<0)scene.Pan(pos-previous);
+        previous=pos;
+        if(!Input.GetMouseButtonUp(0))return;
+        dragging=false;
+        if(moved)return;
+        if(page>=0){page=-1;return;}
+        page=scene.Pick(pos,s,out int id);list=0;
+        if(page==0){preferred=-1;slot=id;inspected=false;}
+        if(page==1||page==2||page==6)list=id;
+        if(page==5)BayInfo(id);
+    }
+    void BayInfo(int i){
+        var o=s.orders[i];
+        inspected=false;
+        preferred=i;
+        if(o==null){page=0;return;}
+        page=-1;
+        scene.Focus(s,i);
+        Toast(Shop.Crew[o.worker]+"   /   "+Shop.Jobs[o.job]+"   /   "+(o.end-s.clock)+"s");
     }
     void FixedUpdate(){
         if(race==null||paused)return;
@@ -99,45 +141,56 @@ public class Redline : MonoBehaviour {
         Rect safe=Screen.safeArea;
         GUI.matrix=Matrix4x4.TRS(new Vector3(safe.center.x-195*scale,Screen.height-safe.yMax,0),Quaternion.identity,new Vector3(scale,scale,1));
         if(race!=null){RaceHUD();return;}
-        Fill(0,0,390,83,Ink);
-        Label("REDLINE",14,3,23,Orange);Label("GARAGE",124,4,22);
-        Label(Money(s.cash),218,4,20,Mint,158,TextAnchor.MiddleRight);
-        Label(s.rating.ToString("0.0")+" / 5    RATING",14,45,13,Gold);
-        Label(s.done+" JOBS",159,45,13,Muted);
-        Label(s.fans+" FANS",258,45,13,Muted,118,TextAnchor.MiddleRight);
+        Fill(10,9,370,61,Ink);
+        Fill(10,9,5,61,Orange);
+        Label("DOCK 17",24,11,19,Text);
+        Label(scene.weather,125,15,12,Gold);
+        Label(Money(s.cash),216,10,20,Mint,151,TextAnchor.MiddleRight);
+        Label(s.rating.ToString("0.0")+" / 5    •    "+s.done+" JOBS    •    "+s.fans+" FANS",25,40,12,Muted);
+        Label("BAYS   "+s.Bays+" / 3",241,40,12,Gold,124,TextAnchor.MiddleRight);
         float y=h-373;
-        for(int i=0;i<s.Bays;i++){
-            Shop.Order o=s.orders[i];
-            float w=358f/s.Bays,x=16+i*w;
-            Fill(x,y-45,w-4,38,Panel);
-            Label(o==null?"BAY 0"+(i+1)+"   /   FREE":Shop.Crew[o.worker]+"   "+(o.end-s.clock)+"s",x+8,y-39,12,o==null?Muted:Mint,w-12);
-            if(o!=null)Fill(x,y-10,(w-4)*(1-(o.end-s.clock)/(float)o.duration),3,Mint);
+        if(page<0){
+            if(Btn("+",335,h-239,43,40))scene.zoom=Mathf.Max(.45f,scene.zoom-.16f);
+            if(Btn("-",335,h-196,43,40))scene.zoom=Mathf.Min(1.62f,scene.zoom+.16f);
+            if(Btn("LOT",335,h-153,43,40))scene.Center();
+            for(int i=0;i<s.Bays;i++){
+                var o=s.orders[i];
+                float w=370f/s.Bays,x=10+i*w;
+                if(Btn(o==null?s.Bays==1?"BAY 01    •    TAP A CUSTOMER TO BEGIN":"BAY 0"+(i+1)+" FREE":
+                    Shop.Crew[o.worker]+"   •   "+(s.Bays==1?Shop.Jobs[o.job]+"   •   ":"")+(o.end-s.clock)+"s",x,h-103,w-2,38,Panel)){
+                    page=0;inspected=false;BayInfo(i);
+                }
+                if(o!=null)Fill(x,h-68,(w-2)*(1-(o.end-s.clock)/(float)o.duration),3,Mint);
+            }
+        }else{
+            Fill(0,y,390,373,Panel);
+            if(Btn("CLOSE   x",275,y-42,103,38,Ink))page=-1;
+            Fill(16,y,54,3,Orange);
         }
-        if(Time.unscaledTime<until){Fill(16,89,358,35,Panel);Label(note,23,94,13,Mint,344,TextAnchor.MiddleCenter);}
-        Fill(0,y,390,373,Panel);
-        Fill(16,y,54,3,Orange);
+        if(Time.unscaledTime<until){Fill(16,82,358,35,Panel);Label(note,23,87,13,Mint,344,TextAnchor.MiddleCenter);}
         switch(page){
             case 0:Jobs(y);break;
             case 1:Crew(y);break;
             case 2:Tools(y);break;
             case 3:Cars(y);break;
             case 4:Team(y);break;
+            case 6:Property(y);break;
         }
         Fill(0,h-58,390,58,Ink);
-        for(int i=0;i<5;i++)if(Btn(Tabs[i],4+i*77,h-54,74,48,i==page?Orange:Ink)){page=i;list=0;sell=-1;}
+        for(int i=0;i<5;i++)if(Btn(Tabs[i],4+i*77,h-54,74,48,i==page?Orange:Ink)){preferred=-1;page=page==i?-1:i;list=0;sell=-1;}
     }
     int NextCrew(int w){
         for(int i=1;i<=6;i++)if(s.Hired((w+i)%6))return (w+i)%6;
         return 0;
     }
     void Jobs(float y){
-        for(int i=0;i<3;i++){
+        for(int i=0;i<5;i++){
             int id=s.offers[i];
-            if(Btn((id>=16?"RARE ":id>=7?"PRO ":"")+Shop.Cars[Shop.Model(id)],16+i*121,y+12,116,42,i==slot?Orange:Tile)){slot=i;inspected=false;}
+            if(Btn(Shop.Cars[Shop.Customer(id,i)].Split(' ')[0],16+i*72,y+12,69,42,i==slot?Orange:Tile)){slot=i;inspected=false;}
         }
         int j=s.offers[slot];
         if(!inspected){
-            Label(Shop.Cars[Shop.Model(j)],16,y+68,24);
+            Label(Shop.Cars[Shop.Customer(j,slot)],16,y+68,24);
             Label((j>=16?"Collector commission":j>=7?"Performance request":"Local customer")+"   /   "+Skills[s.Field(j)],16,y+111,15,Gold);
             Label("Inspect to see parts, payout and target time.",16,y+148,14,Muted);
             Label(s.auto?"Service desk handles the first slot.":"Build your rating to 3.0 for performance jobs.",16,y+187,14,Mint);
@@ -153,26 +206,42 @@ public class Redline : MonoBehaviour {
         if(Btn(Shop.Crew[worker]+"    •    Skill "+s.Skill(worker,s.Field(j))+"    /    "+Shop.Traits[worker]+"     >",16,y+120,358))worker=NextCrew(worker);
         for(int i=0;i<3;i++)if(Btn(Parts[i]+" "+Money(s.Fee(j,i)),16+i*121,y+170,116,42,quality==i?Mint:Tile))quality=i;
         string block=s.Block(j,worker,quality);
+        if(preferred>=0&&s.orders[preferred]!=null)preferred=-1;
         Label(block==""?"Better parts improve reviews. Wages apply.":block,16,y+215,13,Gold);
-        if(Btn("DECLINE",16,y+247,106,51)){s.Refresh(slot);inspected=false;return;}
-        if(Btn("START JOB",131,y+247,243,51,Orange,block=="")&&s.Start(slot,worker,quality)){
-            inspected=false;worker=NextCrew(worker);Save();
+        if(Btn("DECLINE",16,y+247,106,51)){s.Refresh(slot);scene.Replace(slot);inspected=false;return;}
+        if(Btn(preferred<0?"START JOB":"START IN BAY 0"+(preferred+1),131,y+247,243,51,Orange,block=="")&&s.Start(slot,worker,quality,preferred)){
+            page=-1;scene.Center();preferred=-1;inspected=false;worker=NextCrew(worker);Save();
         }
     }
     void Crew(float y){
-        Label("Workshop crew",16,y+12,20);Label(Money(s.Wages)+" / hour",218,y+12,17,Gold,156,TextAnchor.MiddleRight);
+        Label("Office   /   Crew",16,y+12,20);Label(Money(s.Wages)+" / hour",218,y+12,17,Gold,156,TextAnchor.MiddleRight);
         for(int i=0;i<6;i++)if(Btn(Shop.Crew[i],16+i*60,y+56,56,43,i==list?Orange:Tile))list=i;
         int w=list;
         Label(Shop.Grades[w]+"   /   "+Shop.Traits[w]+"   /   "+(int)s.stamina[w]+"% energy",16,y+108,14,Mint);
         for(int i=0;i<4;i++)Label(Skills[i]+"   "+s.Skill(w,i),16+i%2*184,y+146+i/2*31,14);
-        Label("Wage "+Money(Shop.Pay[w])+"/hr   •   Paid online and offline",16,y+208,13,Muted);
+        Label(Money(Shop.Pay[w])+"/hr   •   Last job "+Money(s.lastPay)+"   •   Payroll "+Money(s.Wages*8)+"/8h",16,y+208,13,Muted);
         if(Btn(s.Hired(w)?s.Free(w)?"ASSIGN TO NEXT JOB":"WORKING":w==5&&s.wins==0?"WIN A RACE FIRST":"HIRE  "+Money(Shop.Hire[w]),16,y+247,358,51,Orange)){
             if(s.Free(w)){worker=w;page=0;}
             else if(!s.Hired(w)&&!s.Recruit(w))Toast("Check hiring cost and race wins");
         }
     }
+    void Property(float y){
+        Label("East yards    /    "+(list+1)+" of 9",16,y+11,18,Gold);
+        if(Btn("<",16,y+57,43)){list=(list+8)%9;scene.Visit(s,list);}
+        if(Btn(">",331,y+57,43)){list=(list+1)%9;scene.Visit(s,list);}
+        Label(Shop.Titles[list],65,y+63,18,Text,260,TextAnchor.MiddleCenter);
+        Label(Shop.Benefits[list],16,y+118,15,Mint);
+        Label(s.Stage,16,y+163,16);
+        string gate=list==7&&s.Bays<3?"Requires three bays":list==8&&!s.Land(7)?"Requires racing HQ":"";
+        Label(gate,16,y+201,14,Gold);
+        if(Btn(s.Land(list)?"OWNED   /   RETURN TO LOT":"BUY LAND   "+Money(Shop.LandCost[list]),16,y+248,358,48,Orange,gate=="")){
+            if(s.Land(list)){scene.Center();page=-1;}
+            else if(!s.BuyLot(list))Toast("Need more cash");
+            else{Save();page=-1;}
+        }
+    }
     void Tools(float y){
-        Label("Expand your shop",16,y+10,20);
+        if(Btn("EAST YARDS   >",16,y+6,175,40,Mint)){page=6;list=0;scene.Visit(s,0);return;}
         if(Btn(list==0?"More   >":"<   Back",272,y+6,102,40))list=1-list;
         for(int r=0;r<5;r++){
             int i=r+5*list;float top=y+52+r*51;
@@ -188,7 +257,7 @@ public class Redline : MonoBehaviour {
         if(Btn("<",16,y+49,46))market=(market+5)%6;
         if(Btn(">",328,y+49,46))market=(market+1)%6;
         bool own=(s.owned&(1<<market))!=0;
-        if(Btn(Shop.Cars[market]+(own?"    /    Select":"    /    Buy "+Money(Shop.Cost[market])),70,y+49,250,42,Orange)&&!s.Select(market))Toast("Need more cash");
+        if(Btn(Shop.Cars[market]+(own?"    /    Select":"    /    Buy "+Money(s.BuyPrice(market))),70,y+49,250,42,Orange)&&!s.Select(market))Toast("Need more cash");
         Label(s.owned==0?"Buy a project car to install upgrades.":"Active   /   "+Shop.Cars[s.selected],16,y+99,16,Mint);
         if(own&&Btn(sell==market?"Confirm sale":"Sell "+Money(s.Resale(market)),233,y+94,141,34)){
             if(sell==market){s.Sell(market);sell=-1;Save();}else sell=market;

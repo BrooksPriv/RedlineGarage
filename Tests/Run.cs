@@ -8,6 +8,23 @@ class Run {
         Console.WriteLine("Race "+mode+" "+r.time+"s / "+r.hits+" impacts");return r;
     }
     static void Main(){
+        var old=new Shop{offers=new[]{7,14,0}};
+        old.UpgradeSave();
+        Check(old.offers.Length==5&&old.offers[1]==14&&old.offers[4]==5,"legacy offers");
+        var block=new Shop{employees=7,cash=50000};block.Tick(1);
+        Check(!block.BuyLot(7)&&!block.BuyLot(8)&&!block.BuyLot(9),"HQ and track gates");
+        Check(block.BuyLot(0)&&block.Has(2)&&!block.BuyLot(0),"paint property");
+        for(int i=0;i<5;i++){
+            int j=block.offers[i];
+            Check(block.Start(i,i%3,1)&&block.orders[0].slot==i&&block.orders[0].job==j,"service slot "+i);
+            int stars=block.Stars(block.orders[0]);
+            block.Tick(block.orders[0].end);
+            Check(block.lastStars==stars&&block.done==i+1,"inspection and delivery "+i);
+        }
+        Check(block.BuyLot(3)&&block.BuyPrice(0)==210,"dealer benefit");
+        Check(block.BuyLot(5)&&block.Revenue(0,4)==95,"detailing fee");
+        Check(block.Unlock(7)&&block.Unlock(8)&&block.BuyLot(7)&&block.BuyLot(8)&&block.Prize(true)==600,"race property");
+        Check(block.Start(0,0,0,2)&&block.orders[2]!=null&&!block.Start(1,1,0,2),"reserve a specific lift");
         Shop s=new Shop();s.Tick(100);
         Check(s.Start(0,0,2)&&!s.Start(1,0,0),"assignment lock");
         s.Tick(160);Check(s.done==1&&s.xp[0]>0&&s.lastStars==5,"job payout and XP");

@@ -38,11 +38,11 @@ public static class GarageBuild {
         PlayerSettings.companyName="Dock 17";
         PlayerSettings.defaultInterfaceOrientation=UIOrientation.Portrait;
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS,"com.landenbrooks.redlinegarage");
-        PlayerSettings.iOS.targetOSVersionString="15.0";
+        PlayerSettings.iOS.targetOSVersionString="16.0";
         PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.iOS,ScriptingImplementation.IL2CPP);
         PlayerSettings.SetArchitecture(UnityEditor.Build.NamedBuildTarget.iOS,1);
         PlayerSettings.iOS.sdkVersion=iOSSdkVersion.DeviceSDK;
-        PlayerSettings.bundleVersion="0.1.0";
+        PlayerSettings.bundleVersion="0.2.0";
         if(!System.IO.File.Exists(SceneFile)){
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,Application.isBatchMode ? NewSceneMode.Single : NewSceneMode.Additive);
             var go=new GameObject("Dock 17",typeof(Camera),typeof(AudioListener));

@@ -1,21 +1,27 @@
-# Redline Garage • 0.1
+# Redline Garage • 0.2
 
-An iPhone portrait prototype of an idle repair shop and a one-touch racing team. The project builds the garage, vehicles, crew and track from 3D primitives at runtime. The editor script creates the entry scene and rendering assets on first import.
+Run Dock 17, a one-bay repair shop on a miniature city block. The camera stays orthographic as you drag around the neighborhood or pinch to zoom. Tap **LOT** to center the shop.
+
+## First shift
+
+- Tap a customer car or the road. Diagnose an order, choose a mechanic and parts, then start the job. Tap a working bay to watch it up close. Tapping an empty bay reserves that location for your next manual order.
+- New saves start with Jo, Ari and Kai, two parking spaces and three curbside customers. The opening jobs cover oil, tires, battery service, brakes and bodywork. The last requires a paint booth. Older saves retain existing staff, upgrades and orders.
+- Tap a worker to see skills and energy. Tap the office for hiring and payroll. The shop pays wages for up to eight hours away. Budget parts keep basic jobs available if you run out of cash.
+- Tap the land sign to expand the garage. **Shop → East Yards** visits nine parcels with separate prices and benefits. Each purchased site appears on the map. Work still takes place in the main bays. Three bays unlock the racing HQ purchase, which in turn opens the test track purchase.
+- At 2.0 rating, buy a car, tap the race sign and name your team. Hold through bends and release on straights in the 1.2 km Salt Flats sprint. The rival is a ghost. Win parts and fans for better shop earnings.
+- Performance offers begin at 3.0 rating and rare commissions at 4.0. The latter require skill 60 and have a two-hour cooldown. Try the lift and crane for engine swaps or buy a dyno for tuning.
 
 ## Play in Unity
 
-1. Add this folder to Unity Hub. Use Unity 6000.7.0f1 with Universal RP. The package manifest targets 17.7.0. If the editor cannot resolve that version, select its bundled Universal RP package.
-2. Wait for import. The Dock17 scene should open automatically. Use **Redline → Prepare garage** to regenerate missing assets. Use the legacy Input Manager or Both for Active Input Handling.
-3. Choose a portrait Game view such as 390 × 844 and press Play. The interface uses the safe area. Mouse clicks simulate taps. Space or a held click controls drifting.
+Use Unity 6000.7.0f1 with Universal RP 17.7.0. Open Assets/Dock17.unity, choose a portrait Game view and press Play. Use the mouse wheel to zoom. Click and drag to pan. Space or a held click controls drifting.
 
-## First session
+## Blender assets
 
-- Open Jobs and diagnose the Nori Q. Premium parts cost $42. Aim to finish within the quoted target for the best review. Change mechanics by tapping the worker row.
-- Buy an air jack for faster basic service. Hire a second worker and expand to a second bay for concurrent jobs. Tap More in Shop to find the service desk. Once purchased, tap AUTO OFF to start automatic intake. It uses slot one and any available worker.
-- Wages accrue even when idle. Both wages and work pause after eight hours away. A negative balance can be recovered with budget parts in the first slot. Local JSON saves rotate a backup in Application.persistentDataPath.
-- At 2.0 rating, buy a used car, name the team and pick a color and mark. Hold through bends and release on straights. Your rival is a non-colliding ghost. A win brings fans, parts and a performance referral when the second slot has a basic job.
-- Regular performance work arrives at 3.0 and rare offers at 4.0. Refresh the third slot by taking or declining its job. Rare work returns after a two-hour cooldown. Late delivery lowers its rating.
-- For an engine swap, buy a two-post lift and crane. For a prototype, fit a dyno and CNC mill. Rare commissions require skill 60 in the relevant discipline.
+Regenerate the original vehicle and character parts from the project root with Blender 4.2 LTS.
+
+    blender -b --factory-startup --python-exit-code 1 -P Art/foundry.py
+
+The script checks geometry and exports Art/Dock17.glb and Assets/Resources/Foundry.bytes in a single pass. The GLB is a parts library. Inspect each object separately because interchangeable pieces share origins. The Unity reader uses the matching triangulation, palette indices and metre-scale pivots. Traffic uses simplified shells. Detailed cars and rigid character joints animate in Unity. The GLB contains no animation clips. Static scenery is built and combined by material at runtime.
 
 ## Build for iPhone
 
@@ -40,6 +46,12 @@ Run the engine-independent checks with a C# compiler and Mono from the project r
     csc -out:Run.exe Assets/Shop.cs Assets/Sprint.cs Tests/Run.cs
     mono Run.exe
 
-The 19 simulation checks passed on Linux using Unity's bundled Mono compiler. Rendering, touch controls and saves still need testing on an iPhone.
+Run the Unity integration check with the project closed.
 
-This cut contains one sprint, six vehicle configurations, six workers, three bays, 22 job types and ten equipment or expansion purchases. Handling uses a fixed-step lateral acceleration and traction model. Racing and the garage share one scene. Art and controls are provisional. Additional properties, detailed condition checks and optional requests, auction and restoration ownership, hired drivers, sponsors, merchandise, alternate routes, traffic, other race types, audio, cloud saves, payments, ads, notifications and analytics remain future work.
+    "$UNITY" -batchmode -nographics -quit -projectPath "$PWD" -buildTarget iOS -executeMethod BlockCheck.Run -logFile "$PWD/Build/check.log"
+
+The simulation suite covers 36 checks. The Unity check builds the block, drives sample orders, reloads a serialized state and switches to the track and back. The editor can save inspection frames when a graphics device is available.
+
+## Prototype limits
+
+The motion uses timed paths. Traffic and pedestrians have no collision avoidance. Jobs reuse animation phases across the catalog. Facilities provide equipment or financial benefits. The test track grants a win bonus and the playable event remains Salt Flats. Daylight and rain follow a repeating schedule. Device performance, touch input and installation require a signed build on iPhone.
