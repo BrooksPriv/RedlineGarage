@@ -154,5 +154,33 @@ with open(root/'Assets/Resources/Foundry.bytes','wb') as out:
         write('II',len(m.vertices),len(m.polygons))
         for v in m.vertices:vec(v.co)
         for f in m.polygons:write('HHHB',*reversed(f.vertices),f.material_index)
-bpy.ops.export_scene.gltf(filepath=str(root/'Art/Dock17.glb'),export_format='GLB',export_yup=True)
+# Per-part ambient occlusion on glTF corners. Keep moving pieces independent.
+from mathutils.bvhtree import BVHTree
+def bake_occlusion(obj):
+    mesh=obj.data
+    tree=BVHTree.FromPolygons([v.co for v in mesh.vertices],
+                              [f.vertices[:] for f in mesh.polygons],all_triangles=True)
+    colors=mesh.color_attributes.new(name='Occlusion',type='FLOAT_COLOR',domain='CORNER')
+    mesh.color_attributes.active_color=colors
+    for face in mesh.polygons:
+        n=face.normal
+        tangent=n.orthogonal().normalized()
+        bitangent=n.cross(tangent)
+        rays=[n,(n*.68+tangent).normalized(),(n*.68-tangent).normalized(),
+              (n*.68+bitangent).normalized(),(n*.68-bitangent).normalized()]
+        for idx in face.loop_indices:
+            v=mesh.vertices[mesh.loops[idx].vertex_index].co
+            sample=v.lerp(face.center,.06)+n*.0015
+            occ=0
+            for ray in rays:
+                hit=tree.ray_cast(sample,ray,.28)[3]
+                if hit is not None:occ+=1-hit/.28
+            shade=1-.074*occ
+            colors.data[idx].color=(shade,shade,shade,1)
+for obj in parts:
+    if not obj.name.startswith('UCX_'):bake_occlusion(obj)
+bpy.ops.export_scene.gltf(export_vertex_color='ACTIVE',filepath=str(root/'Art/Dock17.glb'),export_format='GLB',export_yup=True)
 print('Validated',len(parts),'parts')
+
+import runpy
+runpy.run_path(str(root/'Art/rigs.py'))
