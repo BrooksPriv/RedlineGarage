@@ -53,16 +53,13 @@ public partial class Diorama {
         public void Roll(float spin,float turn=0){
             for(int i=0;i<4;i++)wheels[i].localRotation=Quaternion.Euler(spin,i<2?turn:0,0);
         }
-        public void Tune(int engine,int grip,int boost){
-            motor.gameObject.SetActive(engine==0);
-            upgrade.gameObject.SetActive(engine>0);
-            turbo.gameObject.SetActive(boost>0);
-            wing.gameObject.SetActive(model>=3||boost>0);
-            foreach(var w in wheels)w.localScale=new Vector3(1+.06f*grip,1,1);
+        public void InstallMotor(bool replaced){
+            motor.gameObject.SetActive(!replaced);
+            upgrade.gameObject.SetActive(replaced);
         }
     }
     Vehicle MakeCar(int model,string paint){
-        var v=new Vehicle{model=model,paint=paint,root=Group(Shop.Cars[model],world)};
+        var v=new Vehicle{model=model,paint=paint,root=Group("Customer",world)};
         v.body=Group("Suspension",v.root);
         Transform Add(string key)=>Part(v.body,key,paint);
         Add("Shell"+model+"_0");v.hood=Add("Hood");v.trunk=Add("Trunk");
@@ -77,7 +74,7 @@ public partial class Diorama {
             if(i==0){v.brake=disc;v.wheel=w;}
             if(i<2)Add("Seat").localPosition=new Vector3(.42f*a,.908f,-.23f);
         }
-        v.Tune(0,0,0);
+        v.InstallMotor(false);v.wing.gameObject.SetActive(model>=3);v.turbo.gameObject.SetActive(model==5);
         return v;
     }
     class Person {

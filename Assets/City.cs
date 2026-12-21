@@ -21,8 +21,8 @@ public partial class Diorama {
         }
     }
     Transform[] traffic=new Transform[10],train=new Transform[3],drops=new Transform[70];
-    Person[] walkers=new Person[5],staff=new Person[6];
-    Transform rain,raceSign;
+    Person[] walkers=new Person[5],staff=new Person[Shop.Names.Length];
+    Transform rain;
     Mesh crown;
     Mesh Foliage(){
         if(crown)return crown;
@@ -70,7 +70,7 @@ public partial class Diorama {
         }
         for(int k=0;k<14;k++)
             Box(t,k%2==0?Cream:(id%2==0?Coral:Teal),x-3.575f+k*.55f,2.87f,z-4,.55f,.22f,1.13f).localRotation=Quaternion.Euler(-17,0,0);
-        if(id<5)Sign(t,new[]{"COFFEE","MOTEL","PARTS","MARKET","FUEL"}[id],Teal,x,h+.32f,z-3.54f,.19f);
+        if(id<5)Sign(t,new[]{"COFFEE","MOTEL","CAFE","MARKET","FUEL"}[id],Teal,x,h+.32f,z-3.54f,.19f);
         else for(int a=-1;a<=1;a+=2)
             Box(t,id%2==0?"A95440":Teal,x+a*2.01f,h+.98f,z,4.97f,.25f,7.7f).localRotation=Quaternion.Euler(0,0,-a*21);
     }
@@ -102,7 +102,7 @@ public partial class Diorama {
             Tree(t,i*11+4.95f,22,1.48f);
         }
         for(int i=-1;i<2;i++){
-            House(t,-26,i*9,1+i);House(t,56,i*9,3+i);
+            House(t,-26,i*9,1+i);House(t,27,i*9,3+i);
         }
         for(int k=-15;k<=15;k++){
             if(k==-5||k>5)continue;
@@ -146,8 +146,8 @@ public partial class Diorama {
             Box(b,Gold,a*1.46f,.14f,0,.071f,.03f,5.24f);
             Box(b,Steel,a*.77f,.142f,0,.43f,.07f,4.78f);
             Box(b,Light,a*1.64f,3.71f,3.24f,2.49f,.11f,.13f);
-            if(s.Has(1)||s.Has(3))for(int j=0;j<(s.Has(3)?2:1);j++){
-                float z=s.Has(3)?j*3.62f-1.81f:0;
+            if(s.Gear(i)>=2)for(int j=0;j<(s.Gear(i)==3?2:1);j++){
+                float z=s.Gear(i)==3?j*3.62f-1.81f:0;
                 Box(b,"2873AB",a*1.53f,1.55f,z,.27f,3.1f,.31f);
                 Box(b,Gold,a*1.53f,3.12f,z,.34f,.18f,.42f);
             }
@@ -160,8 +160,8 @@ public partial class Diorama {
         for(int j=0;j<8;j++)Box(b,j%2==0?Steel:Red,-.8f+j*.29f,2.25f,3.36f,.126f,.46f+.14f*(j%3),.12f);
         for(int j=0;j<4;j++)Box(b,Dark,2.32f,.305f+j*.32f,2.87f,.934f,.151f,.934f,true);
         if(i==0)Sign(b,"REDLINE",Coral,0,4.56f,3.41f,.206f);
-        if(s.Has(2))Box(b,"9FE6F4",2.94f,1.6f,1.3f,.19f,3.2f,3.86f);
-        if(s.Has(6))Box(b,Teal,-2.62f,1,1,.96f,1.94f,1.42f);
+        if(s.Gear(i)>=2)Box(b,"9FE6F4",2.94f,1.6f,1.3f,.19f,3.2f,3.86f);
+        if(s.Gear(i)==3)Box(b,Teal,-2.62f,1,1,.96f,1.94f,1.42f);
     }
     void Lot(Shop s){
         var t=Group("Dock 17",world);
@@ -194,7 +194,7 @@ public partial class Diorama {
         }
         for(int j=0;j<2;j++)Box(t,"95614C",(edge-8.76f)/2,.41f+j*.55f,7.12f,edge+8.76f,.24f,.14f);
         if(s.Bays<3){
-            Sign(t,"+ LAND",Pine,edge+2.22f,1.62f,.58f,.146f);
+            Sign(t,"+ BAY",Pine,edge+2.22f,1.62f,.58f,.146f);
             Box(t,"79503A",edge+2.22f,.55f,.66f,.16f,1.3f,.18f);
             Tree(t,edge+3.04f,4,.85f);
         }
@@ -212,11 +212,6 @@ public partial class Diorama {
         Sign(t,"OFFICE",Teal,-5.91f,3.05f,-.74f,.153f);
         Box(t,Dark,-8.55f,1.88f,-6.75f,.19f,3.76f,.19f);
         Sign(t,"D17",Coral,-8.55f,3.56f,-6.75f,.203f);
-        raceSign=Group("Sprint sign",world);
-        Sign(raceSign,"RACE",Dark,2.5f,2.44f,-6.87f,.133f);
-        Box(raceSign,Dark,2.5f,1.06f,-6.85f,.14f,2.12f,.14f);
-        for(int i=0;i<10;i++)Box(raceSign,i%2==0?Light:Dark,1.53f+i*.21f,3,-6.92f,.208f,.24f,.16f);
-        Bake(raceSign);
         Bake(t);
     }
 }

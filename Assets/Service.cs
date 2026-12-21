@@ -5,18 +5,16 @@ public partial class Diorama {
         public Shop.Order order;
         public Vehicle car;
         public Person owner;
-        public Transform jack,arms,crane,cable,oil,battery,pad,dyno,rag,pan,can,booth;
+        public Transform jack,arms,crane,cable,oil,battery,pad,rag,pan,can,booth;
         public Vector3 workerStart;
         public bool painted;
         public Transform[] particles=new Transform[14];
     }
     Station[] bays=new Station[3];
-    Vehicle[] queue=new Vehicle[5];
-    float[] arrivals=new float[5];
-    Vehicle project;
+    Vehicle[] queue=new Vehicle[3];
+    float[] arrivals=new float[3];
     float tick;
     long second;
-    public string weather;
     public float zoom=1;
     public Vector3 pan;
     public void Center(){pan=Vector3.zero;zoom=1;}
@@ -33,9 +31,15 @@ public partial class Diorama {
             Box(b.arms,Gold,0,0,a*.81f,2.98f,.14f,.21f);
             Box(b.arms,Steel,a*1.35f,0,0,.16f,.18f,2);
         }
-        b.jack=Group("Floor jack",t);
-        Box(b.jack,s.Has(0)?Teal:Red,0,.126f,0,.56f,.2f,1.03f);
+        b.jack=Group(Shop.Equipment[s.Gear(i)],t);
+        Box(b.jack,s.Gear(i)==1?Teal:Red,0,.126f,0,.56f,.2f,1.03f);
         Box(b.jack,Dark,0,.51f,-.59f,.073f,.93f,.074f).localRotation=Quaternion.Euler(-19,0,0);
+        if(s.Gear(i)==1){
+            for(int k=0;k<3;k++)Box(b.jack,k==2?Teal:Dark,0,.27f+k*.118f,0,.626f,.055f,.626f,true);
+            Box(b.jack,Gold,0,.73f,-.69f,.32f,.13f,.15f);
+        }
+        if(s.Gear(i)==3)for(int a=-1;a<=1;a+=2)
+            Box(b.arms,Steel,a*.83f,0,0,.6f,.15f,4.78f);
         b.oil=Box(t,"784228",0,0,-1.34f,.041f,.3f,.041f);
         b.pan=Box(t,Dark,.3f,.08f,-1.23f,.72f,.063f,.72f,true);
         b.can=Box(t,Gold,0,0,0,.288f,.462f,.32f);
@@ -52,26 +56,20 @@ public partial class Diorama {
         Box(b.crane,Red,1,3.22f,0,2.46f,.19f,.21f);
         Box(b.crane,Dark,1.76f,.12f,0,1.08f,.18f,1.39f);
         b.cable=Box(b.crane,Dark,0,2,0,.06f,2,.06f);
-        b.dyno=Group("Rollers",t,0,.05f,-1.31f);
-        for(int a=-1;a<=1;a+=2){
-            Box(b.dyno,Steel,a*.93f,0,0,.44f,.382f,.44f,true).localRotation=Quaternion.Euler(0,0,90);
-            Box(b.dyno,Gold,a*.93f,.21f,0,.75f,.06f,.094f);
-        }
         b.rag=Box(t,"7BD6ED",0,0,0,.42f,.13f,.44f);
         for(int j=0;j<b.particles.Length;j++)b.particles[j]=Box(t,j%2==0?Gold:Cream,0,0,0,.06f,.1f,.06f);
     }
     void Reset(Shop s){
-        Clear(world);world=Group("Dock 17",null);layout=s.tools+(s.lots<<10);
-        Neighborhood();Lot(s);Estates(s);
+        Clear(world);world=Group("Dock 17",null);layout=s.Layout;
+        Neighborhood();Lot(s);
         for(int i=0;i<s.Bays;i++)BuildStation(i,s);
-        for(int i=0;i<6;i++)staff[i]=Actor(new[]{"FFAC23","298BCA","E65B42","76B85A","874F91","FAE8CC"}[i]);
-        for(int i=0;i<5;i++){queue[i]=null;arrivals[i]=Time.time+(i<2||i==3?-10:i==2?-1.05f:.12f);}
-        project=null;
+        for(int i=0;i<staff.Length;i++)staff[i]=Actor(Shop.Uniform[i]);
+        for(int i=0;i<3;i++){queue[i]=null;arrivals[i]=Time.time+(i<2?-10:-1.05f);}
     }
     public void Replace(int slot){arrivals[slot]=Time.time+2.4f;}
     void Customers(Shop s,float time){
-        for(int i=0;i<5;i++){
-            int model=Shop.Customer(s.offers[i],i);
+        for(int i=0;i<3;i++){
+            int model=Shop.Customer(s.offers[i]);
             var v=queue[i];
             if(v==null||v.model!=model){
                 if(v!=null)Clear(v.root);
@@ -88,12 +86,12 @@ public partial class Diorama {
         }
     }
     void Idle(Shop s,float t){
-        for(int w=0;w<6;w++){
+        for(int w=0;w<staff.Length;w++){
             var a=staff[w];
-            a.root.gameObject.SetActive(s.Hired(w));
+            a.root.gameObject.SetActive(w==Shop.Owner||s.Hired(w));
             if(!s.Free(w))continue;
             float u=Mathf.PingPong(t*.125f+w*.41f,1);
-            float x=w==0?-2.47f:w==1?2.56f:w==2?-4.38f:(w-3)*2.31f-2;
+            float x=w==0?-2.47f:w==1?2.56f:w==2?-4.38f:(w-3)*1.27f-5.8f;
             Vector3 start=w<2?V(x,.11f,4.41f):V(x,0,-1.13f);
             Vector3 end=w<2?V(x,.11f,-.45f):V(x+2.2f,0,-1.18f);
             float f=Ramp(u,.14f,.76f);
@@ -108,7 +106,7 @@ public partial class Diorama {
             if(b.car!=null)Clear(b.car.root);
             b.order=o;b.car=null;
             if(o!=null){
-                int model=Shop.Customer(o.job,o.slot);
+                int model=Shop.Customer(o.job);
                 b.car=MakeCar(model,Paint[model]);
                 b.painted=false;
                 b.workerStart=staff[o.worker].root.position;
@@ -116,19 +114,18 @@ public partial class Diorama {
             }
         }
         int j=o?.job??-1;
-        bool swap=j==9||j==16,paint=j==5||j==16||j==21,dyno=j==13||j==17||j==20;
-        bool wheels=j==2||j==3||j==4||j==11||j==15||j==18||j==19;
+        bool swap=j==7||j==8,paint=j==5||j==8;
+        bool wheels=j==2||j==3||j==4;
         float t=o==null?0:Mathf.Clamp01(1-(o.end-s.clock-Mathf.Min(.999f,time-tick))/o.duration);
         float lift=Pulse(t,.20f,.29f,.66f,.73f);
-        float high=lift*(s.Has(1)||s.Has(3)?1.02f:.38f)*(wheels||j==0||j==10||j==14?1:0);
-        b.arms.gameObject.SetActive(s.Has(1)||s.Has(3));
+        float high=lift*(s.Gear(i)>=2?1.02f:s.Gear(i)==1?.58f:.38f)*(wheels||j==0?1:0);
+        b.arms.gameObject.SetActive(s.Gear(i)>=2);
         b.arms.localPosition=V(0,.07f+high,0);
         b.arms.localScale=V(1,1,.16f+.84f*lift);
+        b.jack.gameObject.SetActive(s.Gear(i)<2);
         b.jack.localPosition=Vector3.Lerp(V(-2.23f,0,-2.49f),V(0,0,-1.83f),Pulse(t,.16f,.23f,.72f,.77f));
-        b.crane.gameObject.SetActive(swap||s.Has(4));
+        b.crane.gameObject.SetActive(swap);
         b.crane.localPosition=V(0,0,swap?-1.37f:1.58f);
-        b.dyno.gameObject.SetActive(dyno||s.Has(5));
-        b.dyno.localRotation=Quaternion.Euler(dyno?time*500:0,0,0);
         b.owner.root.gameObject.SetActive(t>.70f&&t<.939f);
         b.rag.gameObject.SetActive(t>.735f&&t<.823f);
         b.oil.gameObject.SetActive(j==0&&t>.315f&&t<.53f);
@@ -140,20 +137,19 @@ public partial class Diorama {
         b.booth.localPosition=V(0,0,Mathf.Sin(time*4)*1.34f);
         b.battery.gameObject.SetActive((j==1||j==6)&&t>.24f&&t<.71f);
         b.pad.gameObject.SetActive(j==3&&t>.37f&&t<.62f);
-        bool sparks=j==5||j==14||j==10||j==16||j==12;
+        bool sparks=paint;
         for(int k=0;k<b.particles.Length;k++){
             var p=b.particles[k];
             bool spray=paint&&t>.48f&&t<.69f;
-            bool emit=sparks&&t>.29f&&t<.47f||spray||t>.75f&&t<.82f||dyno&&lift>.99f;
+            bool emit=sparks&&t>.29f&&t<.47f||spray||t>.75f&&t<.82f;
             p.gameObject.SetActive(emit);
             if(!emit)continue;
             float f=Mathf.Repeat(time*2.38f+k*.317f,1);
             p.localPosition=spray?V(1.65f-f,.52f+k*.071f,Mathf.Sin(time*4)*1.34f):
-                dyno?V(.69f+f,.4f+f,2.16f+f):
                 t>.74f?V(1-f,1+f,-1.44f+Mathf.Sin(k)*.5f):
                 V(1+f,high+.67f+f*(k%5)-4*f*f,-.79f+Mathf.Sin(k*7)*f);
-            p.localScale=Vector3.one*((spray||dyno?.245f:.106f)*(1-f));
-            p.GetComponent<Renderer>().sharedMaterial=mats[spray?Coral:dyno||t>.74f?Light:k%2==0?Gold:Cream];
+            p.localScale=Vector3.one*((spray?.245f:.106f)*(1-f));
+            p.GetComponent<Renderer>().sharedMaterial=mats[spray?Coral:t>.74f?Light:k%2==0?Gold:Cream];
         }
         if(o==null)return;
         var car=b.car;
@@ -173,21 +169,20 @@ public partial class Diorama {
         car.root.position=Vector3.Lerp(entry,center,Ramp(t,.1f,.2f))
             +V(0,high,0)-V(0,0,19*Ramp(t,.862f,1));
         car.root.rotation=Quaternion.Euler(0,o.slot<2?180*inTurn:Mathf.Lerp(-90,-180,inTurn),0);
-        float rev=dyno?lift*time*1070:0;
-        car.Roll(rev+Ramp(t,0,.2f)*1780+Ramp(t,.862f,1)*2700,Mathf.Sin(inTurn*Mathf.PI)*28);
-        car.body.localPosition=V(0,Mathf.Sin(time*22)*.026f*(dyno?lift:Pulse(t,.13f,.16f,.19f,.25f)),0);
+        car.Roll(Ramp(t,0,.2f)*1780+Ramp(t,.862f,1)*2700,Mathf.Sin(inTurn*Mathf.PI)*28);
+        car.body.localPosition=V(0,Mathf.Sin(time*22)*.026f*(Pulse(t,.13f,.16f,.19f,.25f)),0);
         float open=Pulse(t,.216f,.289f,.67f,.738f);
-        car.hood.localRotation=Quaternion.Euler(wheels||paint&&!swap||dyno?0:-66*open,0,0);
+        car.hood.localRotation=Quaternion.Euler(wheels||paint&&!swap?0:-66*open,0,0);
         car.door.localRotation=Quaternion.Euler(0,68*(Pulse(t,.198f,.22f,.24f,.27f)+Pulse(t,.79f,.818f,.83f,.86f)),0);
         car.other.localRotation=Quaternion.Euler(0,paint?-53*open:0,0);
-        car.trunk.localRotation=Quaternion.Euler(paint||j==12?58*open:0,0,0);
+        car.trunk.localRotation=Quaternion.Euler(paint?58*open:0,0,0);
         float detach=wheels?Pulse(t,.32f,.41f,.57f,.66f):0;
         car.wheel.localPosition=V(-.922f-detach*1.17f,.392f-detach*high,1.32f-.53f*detach);
         b.pad.localPosition=V(1.08f+.47f*detach,.47f+high,-1.31f);
         b.oil.localPosition=V(.3f,high*.5f,-1.2f);b.oil.localScale=V(.077f,high+.24f,.077f);
         b.battery.localPosition=V(-.12f+Pulse(t,.33f,.47f,.53f,.66f)*1.41f,1.11f+.42f*Pulse(t,.28f,.34f,.66f,.69f),-1.25f);
         float pull=swap?Pulse(t,.31f,.451f,.54f,.65f):0;
-        car.Tune(swap&&t>.5f?1:0,0,(j==7||j==8)&&t>.5f?1:0);
+        car.InstallMotor(swap&&t>.5f);
         car.motor.localPosition=car.upgrade.localPosition=V(0,.81f+pull*1.74f,1.37f);
         float chain=2.26f-1.74f*pull;
         b.cable.localPosition=V(0,3.18f-chain*.5f,0);b.cable.localScale=V(.065f,chain,.065f);

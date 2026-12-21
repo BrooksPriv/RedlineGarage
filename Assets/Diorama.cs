@@ -8,10 +8,9 @@ public partial class Diorama {
     readonly Dictionary<string,Material> mats=new Dictionary<string,Material>();
     readonly Camera cam;
     readonly Shader shader;
-    Transform world,player,ghost;
+    Transform world;
     Light sun;
     readonly List<Material> lamps=new List<Material>();
-    Vehicle racer,rival;
     int layout=-1;
     public Diorama(Camera camera,Shader lit){
         cam=camera;shader=lit;
@@ -69,42 +68,5 @@ public partial class Diorama {
         foreach(var f in t.GetComponentsInChildren<MeshFilter>(true))
             if(f.name=="Batch")Remove(f.sharedMesh);
         t.gameObject.SetActive(false);Remove(t.gameObject);
-    }
-    public void Track(Shop s){
-        Clear(world);layout=-1;world=Group("Salt Flats",null);
-        var road=Group("Asphalt",world);
-        Box(road,"225A60",0,-.4f,600,200,.5f,1450);
-        for(int z=-60;z<1300;z+=3){
-            float x=Sprint.Center(z),slope=Sprint.Slope(z);
-            var seg=Group("Turn",road,x,0,z);seg.localRotation=Quaternion.Euler(0,Mathf.Atan(slope)*Mathf.Rad2Deg,0);
-            float length=3*Mathf.Sqrt(1+slope*slope);
-            Box(seg,"394354",0,-.09f,0,11,.18f,length+1.1f);
-            if(z%9==0)Box(seg,Light,0,.021f,0,.11f,.03f,2);
-            for(int a=-1;a<=1;a+=2){
-                Box(seg,z%6==0?Light:Red,a*5.3f,.07f,0,.5f,.17f,length+.18f);
-                if(z%12==0){
-                    Box(seg,Dark,a*8,1,0,.43f,2,.43f);
-                    Box(seg,"328F79",a*8,2.64f,0,2.26f,2.86f,2.26f).GetComponent<MeshFilter>().sharedMesh=Foliage();
-                }
-            }
-            if(z==1200)for(int i=0;i<10;i++)Box(seg,i%2==0?Light:Dark,i-4.5f,.035f,0,1,.055f,1);
-        }
-        Bake(road);
-        racer=MakeCar(s.selected,Paint[s.paint]);player=racer.root;racer.Tune(s.Mod(0),s.Mod(1),s.Mod(2));
-        rival=MakeCar(4,s.paint==3?Paint[1]:Paint[3]);ghost=rival.root;
-        sun.intensity=.71f;sun.color=Color.white;RenderSettings.ambientLight=Tint("818796");
-        foreach(var m in lamps)m.SetColor("_EmissionColor",Color.black);
-        cam.orthographicSize=Mathf.Max(14,8.2f/cam.aspect);
-    }
-    public void Drive(Sprint r){
-        float z=r.meters,g=r.time*r.rival;
-        float yaw=Mathf.Atan(Sprint.Slope(z))*Mathf.Rad2Deg;
-        racer.Roll(z*147,r.angle*.5f);rival.Roll(g*147);
-        player.position=new Vector3(Sprint.Center(z)+r.lane,.1f,z);
-        player.rotation=Quaternion.Euler(0,yaw+r.angle,0);
-        ghost.position=new Vector3(Sprint.Center(g)-2,.1f,g);
-        ghost.rotation=Quaternion.Euler(0,Mathf.Atan(Sprint.Slope(g))*Mathf.Rad2Deg,0);
-        cam.transform.rotation=Quaternion.Euler(61,yaw*.84f,0);
-        cam.transform.position=new Vector3(Sprint.Center(z),0,z)-cam.transform.forward*42+cam.transform.up*cam.orthographicSize*.42f;
     }
 }

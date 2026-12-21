@@ -1,81 +1,48 @@
-# Redline Garage • 0.2
+# Redline Garage · 0.3
 
-Run Dock 17, a one-bay repair shop on a miniature city block. The camera stays orthographic as you drag around the neighborhood or pinch to zoom. Tap **LOT** to center the shop.
-
-[Watch a 30-second preview](https://github.com/BrooksPriv/RedlineGarage/raw/refs/heads/main/Preview/Dock17.mp4)
-
-<p>
-  <img src="Preview/Block.png" width="31%" alt="Dock 17 in daylight with two customers parked outside">
-  <img src="Preview/Tires.png" width="31%" alt="Ari changes a wheel on the yellow Kestrel">
-  <img src="Preview/Night.png" width="31%" alt="Three active bays during a rainy night">
-</p>
-
-The footage comes from a scripted Linux player run. It starts with a tire job and cuts to a funded three-bay shop at night. The capture controls and extra funds are confined to a separate test build.
-
-[Watch seven repair sequences](https://github.com/BrooksPriv/RedlineGarage/raw/refs/heads/main/Preview/Repairs.mp4)
-
-The repair reel uses a funded test save. Each order is compressed into eight seconds. In order, the reel shows oil service, a battery test, tires, brakes, bodywork, an engine swap and ECU tuning.
+An owner-operated auto shop for iPhone. Start with $160, a 1.0 rating, one floor-jack bay and no employees. The owner works for free and never occupies a crew slot.
 
 ## First shift
 
-- Tap a customer car or the road. Diagnose an order, choose a mechanic and parts, then start the job. Tap a working bay to watch it up close. Tapping an empty bay reserves that location for your next manual order.
-- New saves start with Jo, Ari and Kai, two parking spaces and three curbside customers. The opening jobs cover oil, tires, battery service, brakes and bodywork. The last requires a paint booth. Older saves retain existing staff, upgrades and orders.
-- Tap a worker to see skills and energy. Tap the office for hiring and payroll. The shop pays wages for up to eight hours away. Budget parts keep basic jobs available if you run out of cash.
-- Tap the land sign to expand the garage. **Shop → East Yards** visits nine parcels with separate prices and benefits. Each purchased site appears on the map. Work still takes place in the main bays. Three bays unlock the racing HQ purchase, which in turn opens the test track purchase.
-- At 2.0 rating, buy a car, tap the race sign and name your team. Hold through bends and release on straights in the 1.2 km Salt Flats sprint. The rival is a ghost. Win parts and fans for better shop earnings.
-- Performance offers begin at 3.0 rating and rare commissions at 4.0. The latter require skill 60 and have a two-hour cooldown. Try the lift and crane for engine swaps or buy a dyno for tuning.
+- **Jobs** lists three customers. The time on each card uses the least experienced eligible mechanic available for the fastest suitable free bay. Tap Assign, pick a mechanic, check the time and confirm. Payment, rating and expertise update when work finishes.
+- **Shop** upgrades a bay one or ten levels at a time. The ten-level price adds the next ten individual prices. Additional bays cost $550 and $2,400. Repairs already underway retain their quoted times.
+- **Crew** opens hiring after three jobs and one upgrade to Bay 1. Three applicants rotate every ten minutes. Higher ratings attract more experienced applicants. Hiring requires cash for at least one hour of combined payroll. Workers charge continuously, including time away. The owner can always work without a parts fee, even with negative cash.
+- Firing requires confirmation. Firing a busy mechanic cancels that job without payment. Current employees can gain expertise on every completed job.
+- Drag to pan and pinch to zoom. Tap a parked car or the road for Jobs, the office or a hired worker for Crew, and a bay or the expansion sign for Shop. Settings controls the weather cycle, payment alerts and camera centering.
 
-## Play in Unity
+| Bay level | Equipment | New work at sufficient shop rating and expertise |
+| --- | --- | --- |
+| 1–99 | Floor jacks | Oil service, battery tests, tires and alternators |
+| 100–199 | Air jacks | Brake pads and suspension |
+| 200–299 | Two-post lift | Panel repair and engine swaps |
+| 300+ | Four-post lift | Unique classic overhauls |
 
-Use Unity 6000.7.0f1 with Universal RP 17.7.0. Open Assets/Dock17.unity, choose a portrait Game view and press Play. Use the mouse wheel to zoom. Click and drag to pan. Space or a held click controls drifting.
+New offers use the shop rating, available equipment and owner experience. Medium work begins at 2.0, Hard at 3.0 and Unique at 4.0. Unique jobs have a 30-minute cooldown. The garage supports three bays and up to six paid workers.
 
-## Blender assets
+Version 0.3 stores its economy in shop-v3.json with a backup in Unity's persistent data directory. It leaves earlier saves untouched.
 
-Regenerate the original vehicle and character parts from the project root with Blender 4.2 LTS.
+## Run and build
 
-    blender -b --factory-startup --python-exit-code 1 -P Art/foundry.py
+Open Assets/Dock17.unity in Unity 6000.7.0f1 with Universal RP 17.7.0. Use a portrait game view and the legacy Input Manager. A mouse click simulates a tap and the scroll wheel zooms or scrolls cards.
 
-The script checks manifold edges, triangle areas, mesh sizes and pivots. It generates four files.
+With Unity closed, set UNITY to the editor executable. Unity iOS Build Support is required for export. Authenticate GitHub CLI as a maintainer and push the game and workflow before dispatching.
 
-| File | Use |
-| --- | --- |
-| [Art/Dock17.glb](Art/Dock17.glb) | Library of 32 pieces including six detailed shells, six traffic variants and collision proxies. Isolate parts to inspect them because interchangeable pieces share origins. |
-| [Art/Technician.glb](Art/Technician.glb) | Shared six-bone rig with walk, carry, wrench, weld, inspect and celebrate clips. |
-| [Art/Service.glb](Art/Service.glb) | A synchronized animation of the lift, hood, trunk, doors, wheels, suspension, engine and hoist. |
-| Assets/Resources/Foundry.bytes | Unity runtime mesh data with the matching triangulation, palette indices and metre-scale pivots. |
+    bash dispatch-ios.sh
 
-The GLBs include per-part ambient occlusion in vertex colors. Unity uses its own palette textures, lighting and real-time shadows. Unity animates rigid joints using job state and elapsed time, so the GLB demonstration clips are independent of the live simulation. Static scenery is combined by material at runtime.
+The script exports locally and transfers the generated project through a draft release. The macOS runner verifies the archive digest and builds an unsigned IPA. Remove the temporary draft using the printed command once the build succeeds. On a Mac with Xcode use bash build-ios.sh for a local build. Sign the app before installing on iOS 16 or later.
 
-## Build for iPhone
-
-Use a Mac with Xcode, a licensed Unity editor and matching iOS Build Support. Close the project in Unity before running the script from this folder.
-
-    bash build-ios.sh
-
-Set UNITY to the full editor executable path if installed elsewhere. The script exports Build/iOS and packages Build/RedlineGarage-unsigned.ipa for subsequent signing. This unsigned file requires signing before installation. For device deployment through Xcode, open the exported Unity-iPhone project, set your signing team and a unique bundle identifier, and build for the connected device. The placeholder identifier is com.landenbrooks.redlinegarage. No credentials are included.
-
-## GitHub Actions build
-
-Push the project and workflow to GitHub. From a clean checkout with GitHub CLI authenticated as a maintainer, run
-
-    UNITY=/path/to/Unity bash dispatch-ios.sh
-
-Unity 6000.7.0f1 with iOS Build Support exports the project locally. The script uploads the export to a draft release and starts the macOS workflow on the default branch. The workflow checks the export digest, builds the device app with Xcode and uploads the unsigned IPA as a run artifact. Remove the temporary draft with the command printed by the script once the build succeeds. Future runs need a fresh export. Keep your Unity license and signing credentials off GitHub.
-
-## Verification and scope
-
-Run the engine-independent checks with a C# compiler and Mono from the project root.
-
-    csc -out:Run.exe Assets/Shop.cs Assets/Sprint.cs Tests/Run.cs
-    mono Run.exe
-
-Run the Unity integration check with the project closed.
+## Tests
 
     mkdir -p Build
+    csc -out:Build/Run.exe Assets/Shop.cs Tests/Run.cs
+    mono Build/Run.exe
     "$UNITY" -batchmode -nographics -quit -projectPath "$PWD" -buildTarget iOS -executeMethod BlockCheck.Run -logFile "$PWD/Build/check.log"
 
-The simulation suite covers 36 checks. The Unity check builds the block, drives sample orders, reloads a serialized state and switches to the track and back. The editor can save inspection frames when a graphics device is available.
+The simulation suite covers the opening, eligibility, individual estimates, payroll, firing, recruitment, equipment milestones and cooldowns. The Unity check exercises scene creation, save reload, expansion and working bays.
 
-## Prototype limits
+## Art
 
-The motion uses timed paths. Traffic and pedestrians have no collision avoidance. Jobs reuse animation phases across the catalog. Facilities provide equipment or financial benefits. The test track grants a win bonus and the playable event remains Salt Flats. Daylight and rain follow a repeating schedule. Device performance, touch input and installation require a signed build on iPhone.
+    python3 Art/interface.py
+    blender -b --factory-startup --python-exit-code 1 -P Art/foundry.py
+
+The first command regenerates the original launch illustration, icons, worker portraits and equipment thumbnails using librsvg, Cairo and DejaVu Sans. The Blender 4.2 LTS pipeline generates the Dock17 parts library, Technician and Service animation examples and the Foundry mesh data used by Unity. The live animation uses elapsed order time and rigid joints. Street traffic and pedestrians follow timed paths.
