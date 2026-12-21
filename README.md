@@ -10,7 +10,11 @@ Run Dock 17, a one-bay repair shop on a miniature city block. The camera stays o
   <img src="Preview/Night.png" width="31%" alt="Three active bays during a rainy night">
 </p>
 
-The footage comes from a scripted Linux player run. It starts with a standard tire job and cuts to a funded three-bay shop at night. The capture controls and extra funds are confined to a separate test build.
+The footage comes from a scripted Linux player run. It starts with a tire job and cuts to a funded three-bay shop at night. The capture controls and extra funds are confined to a separate test build.
+
+[Watch seven repair sequences](https://github.com/BrooksPriv/RedlineGarage/raw/refs/heads/main/Preview/Repairs.mp4)
+
+The repair reel uses a funded test save. Each order is compressed into eight seconds. In order, the reel shows oil service, a battery test, tires, brakes, bodywork, an engine swap and ECU tuning.
 
 ## First shift
 
