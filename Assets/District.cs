@@ -8,17 +8,20 @@ public partial class Diorama {
         Customers(s,t);Idle(s,t);
         for(int i=0;i<s.Bays;i++)Service(s,i,t);
         for(int i=0;i<traffic.Length;i++){
-            bool cross=i>=6;
-            int a=i%2==0?1:-1;
-            float distance=Mathf.Repeat(t*(cross?6:8)+i*(cross?24:16),96)-48;
-            traffic[i].position=cross?V(-15+a*1.64f,.025f,a*distance):V(a*distance,0,-13-a*1.61f);
-            traffic[i].rotation=Quaternion.Euler(0,cross?a==1?0:180:90*a,0);
+            // Separate through lanes. The westbound frontage lane is customer-only.
+            bool north=i>=5;
+            float x=Mathf.Repeat(t*8+(i%5)*30,150)-75;
+            traffic[i].position=V(north?-x:x,.025f,north?17.61f:-14.72f);
+            traffic[i].rotation=Quaternion.Euler(0,north?-90:90,0);
         }
+        float front=Mathf.Repeat(t*12,214)-88;
+        float closed=Pulse(front,-43,-26,14,29);
+        for(int k=0;k<2;k++)gates[k].localRotation=Quaternion.Euler(0,0,(k==0?1:-1)*84*(1-closed));
         for(int i=0;i<walkers.Length;i++){
             int a=i%2==0?1:-1;
-            walkers[i].Pose(V(a*(Mathf.Repeat(t*1.33f+12*i,60)-30),.1f,i<3?-17.51f:-7.76f),90*a,Mathf.Sin(t*8+i));
+            walkers[i].Pose(V(a*(Mathf.Repeat(t*1.33f+12*i,60)-30),.1f,i<3?-17.51f:11.4f),90*a,Mathf.Sin(t*8+i));
         }
-        for(int i=0;i<3;i++)train[i].position=V(Mathf.Repeat(t*12,214)-60-9.33f*i,0,31);
+        for(int i=0;i<3;i++)train[i].position=V(front-9.33f*i,0,31);
         float phase=s.stillWeather?0:Mathf.Repeat(t/210f,1),day=.5f+.5f*Mathf.Cos(phase*Mathf.PI*2);
         bool wet=!s.stillWeather&&Mathf.Repeat(t,126)>96;
         sun.transform.rotation=Quaternion.Euler(29+day*24,-41+Mathf.Sin(phase*6.283f)*61,0);
@@ -56,7 +59,7 @@ public partial class Diorama {
         for(int w=1;w<staff.Length;w++)if(s.Hired(w)&&Hit(staff[w].root.position+Vector3.up,V(1.23f,2.2f,1.18f))){index=w;return 1;}
         if(Hit(V(-5.85f,1.7f,2.6f),V(4.97f,3.5f,6.53f)))return 1;
         if(s.Bays<3&&Hit(V(5.62f+6.6f*(s.Bays-1),1.42f,.58f),V(4.27f,3,1.35f))){index=s.Bays;return 2;}
-        for(int i=0;i<3;i++)if(queue[i].root.gameObject.activeSelf&&Hit(queue[i].root.position+Vector3.up,i<2?V(2,2,4.3f):V(4.3f,2,2))){index=i;return 0;}
+        for(int i=0;i<3;i++)if(queue[i]!=null&&queue[i].root.gameObject.activeSelf&&Hit(queue[i].root.position+Vector3.up,V(2,2,4.3f))){index=i;return 0;}
         for(int i=0;i<s.Bays;i++)if(Hit(V(6.6f*i,1,2.43f),V(6.58f,2.6f,7.72f))){index=i;return 2;}
         if(Hit(V(0,0,-12),V(100,.42f,10))||Hit(V(-15,0,0),V(10,.41f,100)))return 0;
         return -1;

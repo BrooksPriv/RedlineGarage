@@ -1,68 +1,98 @@
 using System;
 class Run {
     static int count;
-    static void Check(bool b,string label){
-        if(!b)throw new Exception(label);
-        Console.WriteLine("PASS "+label);count++;
+    static void Check(bool ok,string label){
+        if(!ok)throw new Exception(label);
+        count++;
+    }
+    static Shop Ready(){
+        var s=new Shop{tutorial=0,cash=500000};
+        s.Tick(100);return s;
+    }
+    static void Service(Shop s,int j,int worker=0,bool fail=false){
+        s.offers[0]=j;s.parked[0]=0;
+        Check(s.Start(0,worker),"dispatch "+j);
+        var o=s.orders[0];o.failed=fail;
+        s.Tick(o.end);s.Tick(o.exit);
     }
     static void Main(){
         var s=new Shop();s.Tick(100);
         Check(s.Count==0&&!s.Hired(0)&&s.Free(0)&&s.Payroll==0&&!s.Fire(0),"unpaid owner");
-        Check(s.Bays==1&&s.Gear(0)==0&&!s.Hiring&&!s.Hire(1),"one bay and hiring locked");
-        for(int i=0;i<3;i++){
-            int j=s.offers[i],t=s.Estimate(j),xp=s.Expertise(0);
-            double cash=s.cash;
-            Check(Shop.Rank(j)==0&&s.Start(i,0)&&s.orders[0].duration==t,"starting job "+i);
-            Check(!s.Start(0,0)&&s.Estimate(j)==0,"occupied");
-            s.Tick(s.clock+t);
-            Check(s.Expertise(0)>xp&&s.cash==cash+Shop.Pay(j),"payout and experience");
+        Check(s.Bays==1&&s.Gear(0)==0&&!s.Hiring&&!s.Hire(1),"starting shop");
+        s.tutorial=3;
+        Check(s.Start(0,0)&&s.tutorial==4&&!s.Start(0,0),"first repair");
+        s.Tick(s.orders[0].end);
+        Check(s.pending==85&&s.cash==160&&s.tutorial==5,"payment held");
+        s.Collect();s.Collect();Check(s.cash==245&&s.Upgrade(0)&&s.tutorial==7,"collect once");
+        s.tutorial=0;s.Tick(s.orders[0].exit);
+        Service(s,1);Service(s,2);
+        Check(s.rating==1&&s.Hiring&&s.Count==0,"easy and hiring");
+        int w=s.applicants[0];
+        s.cash=0;Check(!s.Hire(w),"affordability");s.cash=500000;
+        Check(s.Hire(w)&&s.applicants[0]==0,"no replacement");
+        var before=s.cash;
+        s.Tick(s.clock+10);Check(s.applicants[0]==0,"refresh delay");
+        s.Tick(s.clock+35990);Check(s.applicants[0]!=0&&Math.Abs(before-s.cash-s.Payroll)<.001,"payroll");
+        for(int k=0;k<=5;k++){
+            int eta=s.TimeFor(1,w),learned=s.learned[w];
+            s.learned[w]=5;Check(eta-s.TimeFor(1,w)==(k<5?100:0),"learning ETA");
+            s.learned[w]=learned;Service(s,1,w);
         }
-        Check(s.rating>=2&&!s.Hiring,"rating before hiring");
-        Check(s.Upgrade(0)&&s.Hiring,"upgrade milestone");
-        s.Tick(s.clock+1);
-        Check(s.applicants[0]>0&&s.applicants[0]!=s.applicants[1]&&s.applicants[0]!=s.applicants[2]&&s.applicants[1]!=s.applicants[2],"three unique applicants");
-        int a=s.applicants[0];
-        s.cash=Shop.Wage(a)-1;
-        Check(!s.Hire(a),"insufficient payroll");
-        s.cash=50000;
-        Check(s.Hire(a)&&!s.Hire(a)&&!s.Hired(0)&&s.Count==1,"hiring");
-        double old=s.cash;long refresh=s.refreshAt;
-        s.Tick(s.clock+3600);
-        Check(s.refreshAt>refresh&&s.cash==old-Shop.Wage(a),"continuous hourly wage and applicant timer");
-        s.Tick(s.clock-120);Check(s.cash==old-Shop.Wage(a),"no clock rollback earnings");
-        Check(s.Expand()&&s.Expand()&&!s.Expand(),"expansion limit");
-        s.xp[0]=62;
-        Check(s.Estimate(1)==s.TimeFor(1,a)&&s.Estimate(1)>s.TimeFor(1,0),"least skilled free estimate");
-        Check(s.Start(1,a)&&s.Estimate(1)==s.TimeFor(1,0),"busy workers excluded");
-        old=s.cash;
-        Check(s.Fire(a)&&s.orders[0]==null&&s.Payroll==0,"fire cancels assigned job");
-        s.Tick(s.clock+100);
-        Check(s.cash==old,"no cancelled payout or wage");
-        s.orders[0]=new Shop.Order();s.Tick(s.clock+1);
-        Check(s.done==3&&s.orders[0]==null,"serialized empty orders");
-        for(int i=1;i<=3;i++){
-            s.levels[0]=i*100-1;
-            int benchmark=i==1?2:i==2?4:7;
-            int prev=s.Price(0),t=s.Estimate(benchmark),j=i==1?3:i==2?7:8;
-            Check(s.Gear(0)==i-1&&s.Estimate(j)==0,"equipment eligibility before "+i);
-            Check(s.Upgrade(0)&&s.Price(0)>prev&&s.Gear(0)==i&&s.Estimate(j)>0&&s.Estimate(benchmark)<t,"equipment milestone "+i);
+        Check(s.Start(1,w)&&s.Fire(w)&&s.Assignment(w)<0,"cancel and fire");
+        s=Ready();
+        for(int k=0;k<40;k++){
+            Service(s,6);Check(s.rating==Math.Round(1+.1*(k+1),2),"rating steps");
         }
-        s.cash=0;
-        Check(!s.Upgrade(0)&&!s.Upgrade(0,10)&&!s.Upgrade(-1),"upgrade affordability and bounds");
-        s.rating=5;
-        s.Tick(s.clock+600);s.cash=5000;
-        s.offers[2]=8;s.Start(2,0);
-        Check(s.rareAt==s.clock+1800&&s.offers[2]!=8,"unique cooldown");
-        for(int i=0;i<6;i++)Check(s.Hire(s.applicants[0]),"hire vacancy "+i);
-        Check(s.Count==6&&!s.Hire(s.applicants[1]),"roster cap");
-        var high=new Shop{done=3,rating=5};var low=new Shop{done=3,rating=2};
-        high.Upgrade(0);low.Upgrade(0);
-        int hi=0,lo=0;
-        for(int i=1;i<=100;i++){
-            high.Tick(i*600);low.Tick(i*600);
-            for(int k=0;k<3;k++){hi+=Shop.Grade(high.applicants[k]);lo+=Shop.Grade(low.applicants[k]);}
+        Service(s,6);Check(s.rating==5,"rating ceiling");
+        for(int i=0;i<4;i++){
+            int j=new[]{1,6,9,10}[i];
+            s.rating=3;int old=s.xp[0];
+            Service(s,j,0,true);
+            Check(s.rating==new[]{2.98,2.95,2.9,2.85}[i]&&s.xp[0]>old&&s.lastPay<Shop.Pay(j)&&s.failure!=null,"failure");
         }
-        Check(hi>lo,"higher rating attracts better candidates");
+        s.rating=1;Service(s,10,0,true);Check(s.rating==1,"floor");
+        int[,] odds={{90,10,0,0},{75,24,1,0},{60,35,5,0},{40,50,10,0},{20,50,20,10}};
+        for(int r=1;r<=5;r++){
+            s=new Shop{rating=r,tutorial=0};s.Tick(100);
+            int interval=150-(r-1)*35;
+            Check(s.Interval*10==interval,"interval");
+            s.Tick(99+interval);Check(s.serial==0,"early");
+            s.Tick(100+interval);Check(s.serial==1,"due");
+            s.Tick(100+interval*2);Check(s.serial==2,"second arrival");
+            s.Tick(10000);Check(s.WaitingCount==3&&s.serial==2,"capacity");
+            var results=new int[4];
+            for(int k=0;k<200000;k++){
+                s.levels[0]=Math.Max(1,(k%4)*100);
+                int j=s.Draw();Check(s.BayFor(j)>=0,"equipment");results[Shop.Rank(j)]++;
+            }
+            for(int j=0;j<4;j++){
+                int target=odds[r-1,j];
+                Check(target==0?results[j]==0:Math.Abs(results[j]/2000.0-target)<.45,"odds");
+            }
+            Console.WriteLine(r+" stars "+string.Join(", ",results));
+        }
+        s=Ready();s.rating=3;s.Tick(105);
+        long at=s.managerAt;
+        s.Tick(at-1);Check(s.candidate==0&&at==18105,"manager wait");
+        s.Tick(at);Check(s.candidate>=2,"candidate");s.candidate=0;
+        s.Tick(at+17999);Check(s.candidate==0,"reject wait");
+        s.Tick(at+18000);s.HireManager();
+        Check(s.manager>0&&s.candidate==0&&s.automatic,"manager hired");
+        s.automatic=false;s.Tick(s.clock+1);Check(s.Free(0),"manual mode");
+        s.offers=new[]{10,10,10};s.automatic=true;s.Tick(s.clock+1);
+        Check(s.Free(0),"no risky dispatch");
+        s.offers[0]=1;s.Tick(s.clock+60);Check(!s.Free(0),"auto dispatch");
+        s=Ready();
+        int price=0;
+        for(int l=1;l<400;l++){
+            int eta=s.TimeFor(10,0);
+            int next=s.Price(0);Check(next>price,"price curve");price=next;
+            Check(s.Upgrade(0)&&eta-s.TimeFor(10,0)==1,"0.1 second");
+            Check(s.Gear(0)==Math.Min(3,(l+1)/100)&&s.TimeFor(0,0)>=60,"safe floor and gear");
+        }
+        var site=new SitePlan();
+        Check(!site.Place(30,-13,1,1)&&!site.Place(5,31,1,1)&&!site.Place(4,-6,1,1),"reserves");
+        Check(site.Place(26,2,4,4)&&!site.Place(29,2,1,1),"structure overlap");
         Console.WriteLine(count+" checks passed");
     }
 }

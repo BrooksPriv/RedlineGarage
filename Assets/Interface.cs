@@ -30,8 +30,10 @@ public partial class Redline {
                 alignment=(TextAnchor)(3+align),wordWrap=false,clipping=TextClipping.Clip,padding=new RectOffset()};
             style.normal.textColor=Color.white;
         }
-        if(size>11&&style.CalcSize(new GUIContent(msg)).x>w*Scale){
-            Text(msg,x,y,w,h,size-1,color,align,bold);return;
+        if(style.CalcSize(new GUIContent(msg)).x>w*Scale){
+            if(size>11){Text(msg,x,y,w,h,size-1,color,align,bold);return;}
+            while(msg.Length>1&&style.CalcSize(new GUIContent(msg+"…")).x>w*Scale)msg=msg.Substring(0,msg.Length-1);
+            msg+="…";
         }
         GUI.color=ColorOf(color);GUI.Label(R(x,y,w,h),msg,style);GUI.color=Color.white;
     }
@@ -46,7 +48,7 @@ public partial class Redline {
         }
         if(h>0)targets.Add(new Target{rect=new Rect(x,y,w,h),press=act});
     }
-    void Button(string label,float x,float y,float w,Action act,bool active=true,string color=Orange,float h=45){
+    void Button(string label,float x,float y,float w,Action act,bool active=true,string color=Orange,float h=46){
         Box(x,y+2,w,h,Ink,13,.55f);
         Box(x,y,w,h,active?color:Slate,13);
         Text(label,x,y,w,h,15,!active?Faint:color==Slate?White:Ink,1);
@@ -88,27 +90,36 @@ public partial class Redline {
         Text(tips[Math.Abs(DateTime.Now.DayOfYear%tips.Length)],37,y+55,316,45,13,Faint,1,false);
         alpha=1;
     }
+    static string Seconds(long ticks)=>(ticks/10.0).ToString("0.#")+" s";
+    static string Timer(long ticks){
+        long n=(Math.Max(0,ticks)+9)/10;
+        return (n/60)+":"+(n%60).ToString("00");
+    }
     void WorldUI(){
         Box(10,11,370,65,"080A10",20,.38f);
         Box(10,7,370,65,Ink,20,.98f);
         Text("Redline Garage",26,12,187,27,18);
-        Icon("star",26,43,16,Orange);Text(s.rating.ToString("0.0"),47,39,45,24,14,Gold);
-        Icon("crew",95,43,17,Faint);Text(s.Count.ToString(),117,39,40,24,14);
+        Icon("star",26,43,16,Orange);Text(s.rating.ToString("0.0#"),47,39,45,24,14,Gold);
+        Icon("crew",95,43,17,Faint);Text((s.Count+(s.manager>0?1:0)).ToString(),117,39,40,24,14);
         Text(Money(s.cash),177,10,137,57,21,Green,2);
         Box(325,17,44,44,Card,14);Icon("settings",335,27,24);
         if(page==ScreenId.World)Hit(322,14,51,51,()=>Open(ScreenId.Settings));
-        if(page==ScreenId.World&&Time.unscaledTime>=toastEnd&&!s.Hiring){
-            string help=s.done==0?(s.Assignment(0)<0?"Open Jobs to book your first repair.":"You get paid when the job is done."):
-                s.levels[0]==1?"Open Shop to upgrade Bay 1.":"Finish "+(3-s.done)+" more to unlock hiring.";
-            Box(35,85,320,39,Ink,18,.9f);Text(help,39,85,312,39,13,Gold,1);
+        if(page==ScreenId.World&&Time.unscaledTime>=toastEnd&&s.tutorial>0){
+            int step=s.tutorial;
+            if(step==5)Button("Collect "+Money(s.pending),65,84,260,s.Collect);
+            else if(step>=7)Button(step==7?"Medium and harder earn +0.1 stars    ›":"Hiring opens after 3 repairs + upgrade    ✓",23,84,344,()=>s.tutorial=step==7?8:0);
+            else {
+                string help=step<=3?"Open Jobs and select the Easy repair.":step==4?"Watch the owner service the car.":"Open Shop to upgrade Bay 1.";
+                Box(35,85,320,39,Ink,18,.9f);Text(help,39,85,312,39,13,Gold,1);
+            }
         }
-        foreach(var o in s.orders)if(o!=null&&page==ScreenId.World){
+        foreach(var o in s.orders)if(o!=null&&!o.canceled&&o.exit==0&&page==ScreenId.World){
             int b=s.Assignment(o.worker);
-            Vector3 p=GetComponent<Camera>().WorldToScreenPoint(new Vector3(b*6.6f,3.38f,2.4f));
+            Vector3 p=GetComponent<Camera>().WorldToScreenPoint(new Vector3(b*6.6f,4.5f,3f));
             float x=(p.x-screenOrigin.x)/Scale,y=(Screen.height-p.y-screenOrigin.y)/Scale;
             if(y>131&&y<H-110){
                 Box(x-39,y,78,30,Ink,15,.95f);Icon("clock",x-29,y+7,16,Orange);
-                Text((o.end-s.clock)+"s",x-7,y,43,30,14,White,1);
+                Text(s.clock<o.begin?"Arrival":Seconds(o.end-s.clock),x-7,y,43,30,14,White,1);
             }
         }
         float bar=H-82;
@@ -116,7 +127,7 @@ public partial class Redline {
         for(int i=0;i<3;i++){
             float x=15+i*120;
             string name=i==0?"Jobs":i==1?"Crew":"Shop";
-            bool guide=i==0&&s.done==0||i==2&&s.done>0&&s.levels[0]==1;
+            bool guide=i==0&&s.tutorial>0&&s.tutorial<=3||i==2&&s.tutorial==6;
             if(guide)Box(x+4,bar+6,112,61,"463624",17);
             Icon(name.ToLowerInvariant(),x+47,bar+10,26,Orange);
             Text(name,x,bar+38,120,25,15,guide?Gold:White,1);
@@ -131,17 +142,17 @@ public partial class Redline {
         GUI.color=new Color(0,0,0,.54f*ease);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.color=Color.white;
         alpha=ease;
         bool crew=page==ScreenId.Crew||page==ScreenId.Hire;
-        float height=page==ScreenId.Settings?326:page==ScreenId.Fire?284:page==ScreenId.Jobs?481:page==ScreenId.Assign?Mathf.Min(616,296+70*Available()):crew?(page==ScreenId.Hire||s.Count==0?613:Mathf.Min(610,188+s.Count*138)):Mathf.Min(636,152+s.Bays*161+(s.Bays<3?81:0));
+        float height=page==ScreenId.Settings?404:page==ScreenId.Fire?284:page==ScreenId.Jobs?(s.tutorial>0&&s.tutorial<=3?505:481):page==ScreenId.Assign?Mathf.Min(616,296+70*Available()):crew?(page==ScreenId.Hire||s.Count==0||s.manager>0?613:Mathf.Min(610,188+s.Count*150)):Mathf.Min(636,152+s.Bays*161+(s.Bays<3?81:0));
         height=Mathf.Min(H-42,height);
         top=(H-height)/2+(1-ease)*75;
         panel=new Rect(11,top,368,height);
         Box(11,top+7,368,height,"08090B",28,.56f);
         Box(11,top,368,height,Stroke,28);
         Box(12,top+1,366,height-2,Surface,27);
-        string title=crew?"Crew":page==ScreenId.Assign?"Assign mechanic":page==ScreenId.Fire?"Fire "+Shop.Names[dismiss]+"?":page==ScreenId.Shop?"Service bays":page.ToString();
+        string title=crew?"Crew":page==ScreenId.Assign?"Assign mechanic":page==ScreenId.Fire?"Fire "+(dismiss==0?"manager":Shop.Names[dismiss])+"?":page==ScreenId.Shop?"Service bays":page.ToString();
         bool back=page==ScreenId.Assign||page==ScreenId.Fire;
         if(back){
-            Icon("back",25,top+23,22,Orange);Hit(16,top+9,44,49,()=>Open(page==ScreenId.Assign?ScreenId.Jobs:ScreenId.Crew));
+            Icon("back",25,top+23,22,Orange);Hit(16,top+9,46,49,()=>Open(page==ScreenId.Assign?ScreenId.Jobs:ScreenId.Crew));
         }else Icon(crew?"crew":page==ScreenId.Shop?"shop":page==ScreenId.Settings?"settings":"jobs",30,top+21,26,Orange);
         Text(title,back?54:68,top+9,259,50,23);
         Box(320,top+12,44,44,Card,15);Icon("close",330,top+22,24);
@@ -167,18 +178,23 @@ public partial class Redline {
     }
     void ListEnd(){GUI.EndGroup();inside=false;}
     void Jobs(){
-        ListStart(72,387);
+        bool intro=s.tutorial>0&&s.tutorial<=3;
+        if(intro)Text("Choose the highlighted Easy job",31,top+63,321,25,14,Gold);
+        ListStart(intro?94:72,387);
+        if(s.WaitingCount==0)Text("Waiting for the next customer",0,100,338,45,16,Faint,1);
+        int row=0;
         for(int k=0;k<3;k++){
+            if(!s.Waiting(k))continue;
             int i=k,j=s.offers[i],rank=Shop.Rank(j),time=s.Estimate(j);
-            float y=1+i*131-scroll;
-            Plate(y,121);
+            float y=1+row++*131-scroll;
+            Plate(y,121,intro&&i==0);
             Text(Shop.Jobs[j],16,y+10,215,32,19);
             Box(241,y+12,82,27,hues[rank],12,.14f);
             Text(Shop.Difficulty[rank],241,y+12,82,27,13,hues[rank],1);
             Icon("clock",17,y+50,16,Faint);
-            Text(time>0?time+" sec":s.Blocked(j),39,y+44,165,28,14,Faint);
+            Text(time>0?Seconds(time):s.Blocked(j),39,y+44,165,28,14,Faint);
             Text(Money(Shop.Pay(j)),16,y+72,160,37,21,Green);
-            Button("Assign",202,y+59,121,()=>{slot=i;chosen=-1;Open(ScreenId.Assign);},time>0);
+            Button("Assign",202,y+59,121,()=>{slot=i;ticket=s.tickets[i];chosen=-1;if(intro)s.tutorial=3;Open(ScreenId.Assign);},time>0&&(!intro||i==0)&&s.tutorial!=4&&s.tutorial!=5);
         }
         ListEnd();
     }
@@ -189,18 +205,19 @@ public partial class Redline {
     }
     void Assign(){
         int j=s.offers[slot];
+        if(j<0||ticket!=s.tickets[slot])return;
         Text(Shop.Jobs[j],31,top+70,220,34,18);
         Text(Money(Shop.Pay(j)),254,top+70,100,34,18,Green,2);
-        Text("Available mechanics",31,top+113,245,24,14,Faint);
+        Text(s.Hiring?"Available mechanics":"Select Do It Myself, then confirm",31,top+113,245,24,14,Faint);
         ListStart(146,Available()*74,130);
         float y=1-scroll;
         for(int k=0;k<Shop.Names.Length;k++){
             int w=k;
             if(!s.Eligible(j,w))continue;
             Plate(y,66,chosen==w);Icon("person"+w,12,y+9,48);
-            Text(Shop.Names[w],73,y+7,146,26,17);
-            Text("Expertise "+s.Expertise(w),73,y+34,140,21,13,Faint);
-            Text(s.TimeFor(j,w)+" sec",199,y,92,66,16,chosen==w?Gold:White,2);
+            Text(w==0?"Do It Myself":Shop.Names[w],73,y+7,146,26,17);
+            Text(s.Learning(w)>0?"Learning shop +10 s":"Expertise "+s.Expertise(w),73,y+34,140,21,13,Faint);
+            Text(Seconds(s.TimeFor(j,w)),199,y,92,66,16,chosen==w?Gold:White,2);
             Box(303,y+22,22,22,chosen==w?Orange:Slate,11);
             if(chosen==w)Icon("check",305,y+24,18,Ink);
             Hit(2,y,336,66,()=>chosen=w);
@@ -208,54 +225,89 @@ public partial class Redline {
         }
         ListEnd();
         float bottom=panel.yMax;
-        Text(chosen<0?"Choose a mechanic":Shop.Names[chosen]+"    •    "+s.TimeFor(j,chosen)+" seconds",25,bottom-114,340,36,16,chosen<0?Faint:Gold,1);
+        bool valid=s.Eligible(j,chosen);
+        bool warn=valid&&s.Warning(j,chosen);
+        Text(!valid?"Choose a mechanic":(warn?"Underqualified":Shop.Names[chosen])+"  •  "+Seconds(s.TimeFor(j,chosen))+"  •  "+(s.tutorial==3?0:s.Risk(j,chosen))+"% failure risk",25,bottom-114,340,36,16,warn?Rose:Gold,1);
         Button("Confirm assignment",26,bottom-70,338,()=>{
-            if(s.Start(slot,chosen)){Close();scene.Center();}
+            if(ticket==s.tickets[slot]&&s.Start(slot,chosen)){Close();scene.Center();}
         },s.Eligible(j,chosen),Orange,50);
     }
     void Crew(){
         bool hire=page==ScreenId.Hire;
         Button("Current crew",26,top+71,165,()=>Open(ScreenId.Crew),true,hire?Slate:Orange);
         Button("Hire",199,top+71,165,()=>Open(ScreenId.Hire),true,hire?Orange:Slate);
-        if(!s.Hiring||!hire&&s.Count==0){
+        if(hire){
+            Button("Mechanics",26,top+123,165,()=>{managers=false;scroll=0;},true,managers?Slate:Orange);
+            Button("Managers",199,top+123,165,()=>{managers=true;scroll=0;},true,managers?Orange:Slate);
+            if(managers){ManagerView();return;}
+        }
+        if(!s.Hiring||!hire&&s.Count==0&&s.manager==0){
             Icon("crew",150,top+187,90,Orange);
             Text(s.Hiring?"Your first hire":"Owner-operated",27,top+305,336,37,22,White,1);
             Text(s.Hiring?"Meet the applicants in Hire.":"Complete 3 jobs and upgrade Bay 1 once.",25,top+352,340,27,15,Faint,1,false);
-            Text(s.Hiring?"The owner works without a wage.":Math.Min(3,s.done)+" / 3 jobs     •     "+(s.levels[0]>1?"Bay upgraded":"Upgrade needed"),25,top+389,340,30,15,Gold,1);
+            Text(s.Hiring?"The owner works without a wage.":Math.Min(3,s.successes)+" / 3 jobs     •     "+(s.levels[0]>1?"Bay upgraded":"Upgrade needed"),25,top+389,340,30,15,Gold,1);
             if(s.Hiring)Button("View applicants",45,top+451,300,()=>Open(ScreenId.Hire));
             return;
         }
-        long wait=Math.Max(0,s.refreshAt-s.clock);
-        Text(hire?"New applicants in "+(wait/60)+":"+(wait%60).ToString("00"):"Payroll   "+Money(s.Payroll)+" / hour",30,top+124,330,31,14,Faint);
-        ListStart(163,(hire?3:s.Count)*138,hire?32:18);
+        Text(hire?"New applicants in "+Timer(s.refreshAt-s.clock):"Payroll   "+Money(s.Payroll)+" / hour",30,top+(hire?171:124),330,31,14,Faint);
+        ListStart(hire?207:163,(hire?3:s.Count)*150+(!hire&&s.manager>0?138:0),hire?32:18);
         float y=1-scroll;
+        if(!hire&&s.manager>0){
+            ManagerCard(s.manager,y,false);y+=138;
+        }
+        if(hire&&Array.TrueForAll(s.applicants,n=>n==0))Text("All applicants hired",0,60,340,30,16,Faint,1);
         for(int k=0;k<(hire?3:Shop.Names.Length);k++){
             int w=hire?s.applicants[k]:k;
-            if(!hire&&!s.Hired(w))continue;
+            if(w==0||!hire&&!s.Hired(w))continue;
             int grade=Shop.Grade(w),b=s.Assignment(w);
-            Plate(y,128);
+            Plate(y,140);
             Icon("person"+w,13,y+13,64);
             Box(56,y+57,25,25,Ink,13);Icon("star",60,y+61,17,hues[grade]);
             Text(Shop.Names[w],90,y+10,96,28,18);
             Text(Shop.Grades[grade],179,y+12,139,23,13,hues[grade],2);
             Text("Expertise "+s.Expertise(w)+"    •    "+Money(Shop.Wage(w))+" / hr",90,y+39,232,26,14,Faint);
             string state=hire?(s.Count==6?"Crew full":s.CanHire(w)?"Available":"Need "+Money(s.Payroll+Shop.Wage(w))+" cash"):b<0?"Available":Shop.Jobs[s.orders[b].job];
-            Text(state,15,y+85,180,30,14,b>=0?Gold:hire&&!s.CanHire(w)?Faint:Green);
+            Text(state,15,y+78,180,28,14,b>=0?Gold:hire&&!s.CanHire(w)?Faint:Green);
+            if(!hire&&s.Learning(w)>0){
+                Icon("bolt",15,y+115,16,Gold);
+                Text("Learning shop: "+s.Learning(w)+" jobs remaining",35,y+111,287,23,12,Gold);
+            }
             if(hire)Button("Hire",210,y+70,113,()=>{
                 if(s.Hire(w))Notify(Shop.Names[w]+" joined the crew.");
             },s.CanHire(w));
-            else Button("Fire",210,y+70,113,()=>{dismiss=w;Open(ScreenId.Fire);},true,Slate);
-            y+=138;
+            else Button("Fire",210,y+62,113,()=>{dismiss=w;Open(ScreenId.Fire);},true,Slate);
+            y+=150;
         }
         ListEnd();
         if(hire)Text("Keep one hour of payroll available to hire.",25,panel.yMax-29,340,21,12,Faint,1,false);
     }
+    void ManagerView(){
+        if(!s.Managers){Text("Managers unlock at 3 stars",25,top+275,340,45,18,Gold,1);return;}
+        if(s.manager>0){Text("Manage automation in Current crew",25,top+275,340,45,16,Gold,1);return;}
+        Text("Recruitment in "+Timer(s.managerAt-s.clock),31,top+181,320,30,14,Faint);
+        ListStart(230,152);
+        if(s.candidate>0)ManagerCard(s.candidate,1,true);
+        else Text("No manager available yet",2,42,336,37,16,Faint,1);
+        ListEnd();
+    }
+    void ManagerCard(int grade,float y,bool hire){
+        Plate(y,128);Icon("person"+(grade+4),14,y+12,52);
+        Icon("star",50,y+48,18,Gold);
+        Text("Manager   •   Grade "+grade,80,y+8,238,29,17);
+        Text(Money(s.ManagerRate(grade))+" / hr    •    Dispatch every "+(6-grade)+" s",80,y+37,238,26,14,Faint);
+        Button(hire?"Reject":"Fire",13,y+73,118,()=>{
+            if(hire)s.candidate=0;else{dismiss=0;Open(ScreenId.Fire);}
+        },true,Slate);
+        Button(hire?(s.CanManage?"Hire":"Need "+Money(s.Payroll+s.ManagerRate(grade))):s.automatic?"Auto assign on":"Auto assign off",142,y+73,182,()=>{
+            if(hire)s.HireManager();else s.automatic=!s.automatic;
+        },!hire||s.CanManage);
+    }
     void ConfirmFire(){
-        int b=s.Assignment(dismiss);
+        int b=dismiss==0?-1:s.Assignment(dismiss);
         Text(b<0?"Their hourly pay will stop immediately.":"This cancels "+Shop.Jobs[s.orders[b].job]+" in Bay "+(b+1)+".",29,top+81,332,33,15,b<0?White:Rose,1);
         Text(b<0?"They may apply again later.":"Progress and payment will be lost.",29,top+119,332,30,14,Faint,1);
         Button("Keep",26,top+196,156,()=>Open(ScreenId.Crew),true,Slate);
-        Button("Confirm fire",193,top+196,171,()=>{s.Fire(dismiss);Open(ScreenId.Crew);},true,Rose);
+        Button("Confirm fire",193,top+196,171,()=>{if(dismiss==0){s.manager=0;s.automatic=false;}else s.Fire(dismiss);Open(ScreenId.Crew);},true,Rose);
     }
     void ShopView(){
         Button("1 level",26,top+69,164,()=>steps=1,true,steps==1?Orange:Slate);
@@ -265,16 +317,16 @@ public partial class Redline {
         for(int i=0;i<s.Bays;i++){
             int b=i,g=s.Gear(b),price=s.Price(b,steps);
             var order=s.orders[b];
-            Plate(y,151);
+            Plate(y,151,s.tutorial==6&&i==0);
             Icon("bay"+g,13,y+12,74);
             Text("Bay "+(b+1)+"    /    Lv. "+s.levels[b],100,y+9,223,26,18);
             Text(Shop.Equipment[g],100,y+36,224,24,14,Gold);
-            Text(order==null?"Unassigned   •   No job":Shop.Names[order.worker]+"   •   "+Shop.Jobs[order.job],100,y+59,229,24,13,Faint);
-            if(g<3)Text(Shop.Equipment[g+1]+" at Lv. "+(g+1)*100,14,y+99,165,35,12,Faint);
+            Text(order==null?"Unassigned   •   No job":order.exit>0||order.canceled?"Customer leaving":Shop.Names[order.worker]+"   •   "+Shop.Jobs[order.job],100,y+59,229,24,13,Faint);
+            if(g<3)Text(Shop.Equipment[g+1]+" at Lv. "+(g+1)*100,14,y+99,150,35,12,Faint);
             else Text("Top equipment",15,y+99,163,35,13,Gold);
-            Button("Upgrade "+Money(price),174,y+93,151,()=>{
-                if(s.Upgrade(b,steps)&&s.Gear(b)!=g)Notify(Shop.Equipment[s.Gear(b)]+" installed.");
-            },s.cash>=price);
+            Button(price<0?"Level limit":"Upgrade "+Money(price),174,y+93,151,()=>{
+                if(s.Upgrade(b,steps)&&s.tutorial==7)Close();else if(s.Gear(b)!=g)Notify(Shop.Equipment[s.Gear(b)]+" installed.");
+            },price>0&&s.cash>=price);
             y+=161;
         }
         if(s.Bays<Shop.MaxBays)
@@ -288,6 +340,8 @@ public partial class Redline {
         Button(s.stillWeather?"Off":"On",246,top+80,110,()=>s.stillWeather=!s.stillWeather,true,s.stillWeather?Slate:Orange);
         Text("Payment alerts",30,top+142,205,46,15);
         Button(s.quiet?"Off":"On",246,top+142,110,()=>s.quiet=!s.quiet,true,s.quiet?Slate:Orange);
-        Button("Center camera",27,top+233,336,()=>{scene.Center();Close();},true,Slate);
+        Text("Particle quality",30,top+205,211,46,15);
+        Button(s.quality==0?"Low":s.quality==1?"Medium":"High",246,top+205,110,()=>s.quality=(s.quality+1)%3);
+        Button("Center camera",27,top+300,336,()=>{scene.Center();Close();},true,Slate);
     }
 }

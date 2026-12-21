@@ -1,25 +1,45 @@
-# Redline Garage · 0.3
+# Redline Garage · 0.4
 
 An owner-operated auto shop for iPhone. Start with $160, a 1.0 rating, one floor-jack bay and no employees. The owner works for free and never occupies a crew slot.
 
+## Astra · World, progression and polish
+
+The [one-bay scene](Preview/Target.png) sets the scale, 42° camera pitch, teal roofs, coral signage and warm work lights for the block. Keep the player’s attention on the current repair. Preserve clear sightlines across the driveway, keep street props outside the reserved footprints in SitePlan and check shapes at phone size before adding more models.
+
 ## First shift
 
-- **Jobs** lists three customers. The time on each card uses the least experienced eligible mechanic available for the fastest suitable free bay. Tap Assign, pick a mechanic, check the time and confirm. Payment, rating and expertise update when work finishes.
+- **Jobs** lists up to three parked customers. The time on each card uses the least experienced eligible mechanic available for the fastest suitable free bay. Tap Assign, pick a mechanic, check the time and confirm. Use Do It Myself and collect the first payment. Later repairs pay automatically. Quoted times cover service. Cars may also need time to enter and clear the bay.
 - **Shop** upgrades a bay one or ten levels at a time. The ten-level price adds the next ten individual prices. Additional bays cost $550 and $2,400. Repairs already underway retain their quoted times.
-- **Crew** opens hiring after three jobs and one upgrade to Bay 1. Three applicants rotate every ten minutes. Higher ratings attract more experienced applicants. Hiring requires cash for at least one hour of combined payroll. Workers charge continuously, including time away. The owner can always work without a parts fee, even with negative cash.
+- **Crew** opens hiring after three successful jobs and one upgrade to Bay 1. Three applicants rotate every ten minutes. Hiring leaves an empty slot until refresh. A new mechanic needs ten extra seconds on each of their first five jobs. Higher ratings attract more experienced applicants. Hiring requires cash for at least one hour of combined payroll. Workers charge continuously, including time away. The owner can always work without a parts fee, even with negative cash.
 - Firing requires confirmation. Firing a busy mechanic cancels that job without payment. Current employees can gain expertise on every completed job.
 - Drag to pan and pinch to zoom. Tap a parked car or the road for Jobs, the office or a hired worker for Crew, and a bay or the expansion sign for Shop. Settings controls the weather cycle, payment alerts and camera centering.
 
 | Bay level | Equipment | New work at sufficient shop rating and expertise |
 | --- | --- | --- |
-| 1–99 | Floor jacks | Oil service, battery tests, tires and alternators |
+| 1–99 | Floor jacks | Oil service, battery tests, tires alternators, bodywork and gold finishes |
 | 100–199 | Air jacks | Brake pads and suspension |
 | 200–299 | Two-post lift | Panel repair and engine swaps |
-| 300+ | Four-post lift | Unique classic overhauls |
+| 300+ | Four-post lift | Gold supercar overhauls |
 
-New offers use the shop rating, available equipment and owner experience. Medium work begins at 2.0, Hard at 3.0 and Unique at 4.0. Unique jobs have a 30-minute cooldown. The garage supports three bays and up to six paid workers.
+The shop supports three bays, six paid mechanics and one manager. Bay upgrades cost the current level minus one plus the rounded-up value of 6 × 1.015 raised to the power of level minus one. Each level saves 0.1 seconds down to six seconds of service. Equipment changes at 100, 200 and 300. The last upgrade is level 400.
 
-Version 0.3 stores its economy in shop-v3.json with a backup in Unity's persistent data directory. It leaves earlier saves untouched.
+## Customers and staff
+
+Customers arrive at intervals of 15, 11.5, 8, 4.5 and 1 seconds from one to five stars, interpolated between levels. The first tutorial customer is already parked. Incoming cars reserve a free stall and wait offscreen for the single driveway. Outbound customers turn west on the frontage road. The train runs north of the shop on a separate line, with gates at the side road. Through traffic stays in separate lanes. Routes follow absolute timestamps and resume after a suspended frame or saved game.
+
+| Completed stars | Easy | Medium | Hard | Unique |
+| --- | --- | --- | --- | --- |
+| 1 | 90% | 10% | 0% | 0% |
+| 2 | 75% | 24% | 1% | 0% |
+| 3 | 60% | 35% | 5% | 0% |
+| 4 | 40% | 50% | 10% | 0% |
+| 5 | 20% | 50% | 20% | 10% |
+
+Difficulty is drawn first. The shop then offers a repair compatible with installed equipment. Easy jobs keep the existing rating. Other successes earn 0.10 stars up to five. The first tutorial job always succeeds. Review the failure risk before confirming later jobs. A failed inspection pays one quarter of the fee, grants one experience point and costs 0.02, 0.05, 0.10 or 0.15 stars respectively, down to one star.
+
+At three stars the first manager recruitment window opens in 30 minutes. One candidate can wait for a decision. The clock continues while closed. A manager can dispatch qualified staff while the game runs. Switch automatic dispatch off in Current crew to assign manually. Active jobs, recruitment timers and payroll use wall time while away.
+
+Version 0.4 migrates the 0.3 economy in shop-v3.json with a backup in Unity's persistent data directory. The tutorial is for new saves only.
 
 ## Run and build
 
@@ -34,11 +54,11 @@ The script exports locally and transfers the generated project through a draft r
 ## Tests
 
     mkdir -p Build
-    csc -out:Build/Run.exe Assets/Shop.cs Tests/Run.cs
+    csc -out:Build/Run.exe Assets/Shop.cs Assets/SitePlan.cs Tests/Run.cs
     mono Build/Run.exe
     "$UNITY" -batchmode -nographics -quit -projectPath "$PWD" -buildTarget iOS -executeMethod BlockCheck.Run -logFile "$PWD/Build/check.log"
 
-The simulation suite covers the opening, eligibility, individual estimates, payroll, firing, recruitment, equipment milestones and cooldowns. The Unity check exercises scene creation, save reload, expansion and working bays.
+The simulation suite covers the opening, eligibility, individual estimates, payroll, firing, recruitment, equipment milestones, placement reserves, manager timers and one million difficulty draws. The Unity check exercises scene creation, save reload, expansion and working bays.
 
 ## Art
 
@@ -46,3 +66,5 @@ The simulation suite covers the opening, eligibility, individual estimates, payr
     blender -b --factory-startup --python-exit-code 1 -P Art/foundry.py
 
 The first command regenerates the original launch illustration, icons, worker portraits and equipment thumbnails using librsvg, Cairo and DejaVu Sans. The Blender 4.2 LTS pipeline generates the Dock17 parts library, Technician and Service animation examples and the Foundry mesh data used by Unity. The live animation uses elapsed order time and rigid joints. Street traffic and pedestrians follow timed paths.
+
+[KayKit City Builder Bits](https://kaylousberg.itch.io/city-builder-bits) by Kay Lousberg is released under CC0. Art/CityBits contains the building A, water tower and shared atlas from the [Godot distribution](https://github.com/Malcolmnixon/KayKitCityBuilderBits/tree/c3fab1ea0f3e30cbde45254342569bb6e10c2e6a/addons/kaykit_city_builder_bits/Assets/gltf). The Blender pipeline scales those two background pieces and maps their colours to the garage palette.

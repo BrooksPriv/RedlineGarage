@@ -6,19 +6,26 @@ public static class BlockCheck {
         var camera=new GameObject("Inspection").AddComponent<Camera>();
         var scene=new Diorama(camera,Shader.Find("Universal Render Pipeline/Lit"));
         var s=new Shop{cash=200000};
-        s.Tick(100);scene.Show(s);
-        for(int i=0;i<3;i++){
-            if(!s.Start(i,0))throw new System.Exception("Owner dispatch");
-            scene.Show(s);s.Tick(s.orders[0].end);scene.Show(s);
+        Shop Reload(){
+            var copy=JsonUtility.FromJson<Shop>(JsonUtility.ToJson(s));
+            copy.Migrate();copy.Tick(s.clock);
+            if(copy.tutorial!=s.tutorial||copy.managerAt!=s.managerAt)throw new System.Exception("Save reload");
+            return copy;
         }
-        s.Upgrade(0);s.Tick(201);
+        s.Tick(100);scene.Show(s);
+        if(!s.Start(0,0))throw new System.Exception("Owner dispatch");
+        s=Reload();
+        while(s.pending==0){s.Tick(s.clock+1);scene.Show(s);}
+        s=Reload();s.Collect();s.Upgrade(0);s.tutorial=0;
+        s.Tick(s.clock+100);
+        s.rating=3;s.successes=3;s.Tick(s.clock+1);s=Reload();
         if(!s.Hire(s.applicants[0])||!s.Expand()||!s.Expand())throw new System.Exception("Expansion");
         for(int i=0;i<3;i++)s.levels[i]=100*(i+1);
-        s.xp[0]=80;s.offers[0]=7;s.Start(0,0);
-        var loaded=JsonUtility.FromJson<Shop>(JsonUtility.ToJson(s));
-        loaded.Tick(202);scene.Show(loaded);
-        if(loaded.orders[2]?.job!=7||loaded.orders[0]!=null||loaded.Count!=1)throw new System.Exception("Save reload");
-        for(int i=0;i<70;i++){loaded.Tick(203+i);scene.Show(loaded);}
+        s.xp[0]=80;s.offers[0]=7;s.parked[0]=s.clock;
+        if(!s.Start(0,0))throw new System.Exception("Engine service");
+        s=Reload();scene.Show(s);
+        if(s.orders[2]?.job!=7||s.orders[0]!=null||s.Count!=1)throw new System.Exception("Save reload");
+        for(int i=0;i<700;i++){s.Tick(s.clock+1);scene.Show(s);}
         Debug.Log("Block check complete");
     }
     public static void Linux(){

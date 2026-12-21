@@ -32,8 +32,8 @@ def piece(c,p,size,b=.025,axis=None,n=12,rot=(0,0,0)):
     vs={v:bm.verts.new(v.co) for v in tmp.verts}
     for f in tmp.faces: bm.faces.new([vs[v] for v in f.verts]).material_index=c
     tmp.free()
-def end():
-    assert not any(not e.is_manifold for e in bm.edges),key
+def end(scaffold=False):
+    assert scaffold or not any(not e.is_manifold for e in bm.edges),key
     bmesh.ops.triangulate(bm,faces=list(bm.faces))
     bm.normal_update()
     mesh=bpy.data.meshes.new(key)
@@ -46,6 +46,40 @@ def end():
     assert all(f.area>1e-8 for f in mesh.polygons),key
     assert all(math.isfinite(a) and abs(a)<6 for v in mesh.vertices for a in v.co),key
     parts.append(obj)
+
+# Re-map the two CC0 scenery meshes to the shop palette using their atlas UVs.
+for key,source,width in [('CityFlat','building_A_withoutBase',4.6),('Tower','watertower',3)]:
+    bpy.ops.import_scene.gltf(filepath=str(root/'Art/CityBits'/(source+'.gltf')))
+    obj=bpy.context.selected_objects[0]
+    mesh=obj.data
+    tex=next(i for i in bpy.data.images if i.name.startswith('citybits_texture'))
+    pixels=tex.pixels[:]
+    uv=mesh.uv_layers.active.data
+    mesh.calc_loop_triangles()
+    begin(key)
+    origin3=Vector(((min(v.co[a] for v in mesh.vertices)+max(v.co[a] for v in mesh.vertices))/2 for a in range(3)))
+    origin3.z=min(v.co.z for v in mesh.vertices)
+    scale=min(width/max(obj.dimensions.x,obj.dimensions.y),5.8/obj.dimensions.z)
+    for tri in mesh.loop_triangles:
+        coords=[(mesh.vertices[k].co-origin3)*scale for k in tri.vertices]
+        if tri.area*scale*scale<1e-7:continue
+        face=bm.faces.new([bm.verts.new(co) for co in coords])
+        u,v=[sum(uv[k].uv[a] for k in tri.loops)/3 for a in range(2)]
+        idx=(int(u*tex.size[0])%tex.size[0]+int(v*tex.size[1])%tex.size[1]*tex.size[0])*4
+        face.material_index=min(range(1,16),key=lambda i:sum((mats[i].diffuse_color[j]-pixels[idx+j])**2 for j in range(3)))
+    bpy.data.objects.remove(obj,do_unlink=True)
+    end(scaffold=True)
+
+begin('Trolley')
+piece(0,(0,0,.13),(.58,1,.19),.06)
+for a in [-1,1]:
+    for k in [-1,1]:piece(6,(a*.28,k*.35,.09),(.09,.18,.18),0,'Y')
+piece(7,(0,-.62,.54),(.08,.08,.93),.01,rot=(18,0,0))
+piece(6,(0,-.78,.95),(.37,.11,.1))
+end()
+begin('Bellows')
+for k in range(4):piece(0 if k==3 else 6,(0,0,.09+.12*k),(.72,.72,.14),.035,'Z')
+end()
 
 for i in range(6):
     h=[.62,.54,.44,.49,.39,.42][i]

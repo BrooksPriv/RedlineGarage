@@ -49,6 +49,7 @@ public partial class Diorama {
         public Transform root,body,hood,trunk,door,other,motor,upgrade,turbo,wing,wheel,brake;
         public Transform[] wheels=new Transform[4];
         public int model;
+        public int ticket;public Vector3 safePoint;public float progressAt;
         public string paint;
         public void Roll(float spin,float turn=0){
             for(int i=0;i<4;i++)wheels[i].localRotation=Quaternion.Euler(spin,i<2?turn:0,0);
