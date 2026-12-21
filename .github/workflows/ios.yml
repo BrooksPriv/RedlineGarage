@@ -1,0 +1,45 @@
+name: Build iPhone IPA
+on:
+  workflow_dispatch:
+    inputs:
+      asset:
+        description: GitHub release asset ID for the Unity iOS export
+        required: true
+      sha256:
+        description: SHA-256 of the export tarball
+        required: true
+permissions:
+  contents: write # Needed to access an unpublished release
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch Unity export from draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ inputs.asset }}
+          SHA256: ${{ inputs.sha256 }}
+        run: |
+          [[ "$ASSET" =~ ^[0-9]+$ && "$SHA256" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET" -H 'Accept: application/octet-stream' > export.tar.gz
+          echo "$SHA256  export.tar.gz" | shasum -a 256 -c -
+          mkdir -p Build
+          tar -xzf export.tar.gz -C Build
+      - name: Compile and package for iPhone
+        run: |
+          bash build-ios.sh --from-export > "$RUNNER_TEMP/build.log" 2>&1 || {
+            grep -i 'error:' "$RUNNER_TEMP/build.log" | tail -40 || true
+            tail -60 "$RUNNER_TEMP/build.log"
+            exit 1
+          }
+          tail -6 "$RUNNER_TEMP/build.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RedlineGarage-unsigned
+          path: Build/RedlineGarage-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
