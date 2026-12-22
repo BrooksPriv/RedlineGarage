@@ -2,8 +2,11 @@ using System;
 
 [Serializable]
 public class Shop {
-    public const int Owner=0,MaxBays=3,RefreshSeconds=600;
-    public static readonly string[] Names={"Owner","Jo","Ari","Kai","Mae","Sol","Mira","Ben","Rio","Lea"};
+    public const int Owner=0,MaxBays=20,RefreshSeconds=600;
+    public static readonly string[] Names={"Owner","Jo","Ari","Kai","Mae","Sol","Mira","Ben","Rio","Lea",
+        "Drew","Tess","Sam","Anya","Finn","Lina","Omar","Ash","Zoe","Eli","Dev"};
+    public static int Portrait(int w)=>w==0?0:1+(w-1)%9;
+    public int CrewLimit=>Math.Max(6,Bays);
     public static readonly string[] Uniform={"FF9830","387ECB","D87057","44A595","9773CD","D89533","5289A7","B64F65","45875D","E86B33"};
     public static readonly string[] Grades={"Common","Skilled","Expert","Master"};
     public static readonly string[] Equipment={"Floor jacks","Air jacks","Two-post lift","Four-post lift"};
@@ -17,7 +20,7 @@ public class Shop {
     static readonly int[] Fees={85,105,130,380,480,1100,240,1550,3600,890,2900};
     static readonly int[] Base={20,12,16,21,29,36,43,54,66,78};
     static readonly int[] Rates={0,8,10,12,16,20,25,32,42,56};
-    public int[] levels={1,0,0},offers={0,-1,-1},xp=new int[10],applicants=new int[3];
+    public int[] levels={1,0,0},offers={0,-1,-1},xp=new int[Names.Length],applicants=new int[3];
     public long cash=160,earned,wageRemainder;
     public double rating=1;
     public int location,order;
@@ -33,8 +36,8 @@ public class Shop {
     public int employees,done,lastPay,seed=137;
     // Absolute times and durations use deciseconds, including across suspend.
     public long clock,refreshAt,managerAt,dispatchAt,nextArrival,lane;
-    public int version=5,tutorial=9,pending,manager,candidate,quality=1,serial;
-    public int[] learned=new int[10],styles=new int[3],tickets=new int[3];
+    public int version=6,tutorial=9,pending,manager,candidate,quality=1,serial;
+    public int[] learned=new int[Names.Length],styles=new int[3],tickets=new int[3];
     public long[] parked=new long[3];
     public bool automatic;
     public string failure;
@@ -43,7 +46,31 @@ public class Shop {
     public bool Managers=>managerAt>0;
     public int ManagerRate(int grade)=>30+10*grade;
     public int Learning(int w)=>w==0?0:Math.Max(0,5-learned[w]);
+    public int[] leads=new int[3],raises=new int[Names.Length],reviewed=new int[Names.Length];
+    public int construction=-1;
+    public long builtAt;
+    public bool incomeReady;
     public void Migrate(){
+        Legacy();
+        if(version<6){
+            version=6;construction=-1;
+            raises=new int[Names.Length];reviewed=new int[Names.Length];leads=new int[3];
+            if(candidate>0)leads[0]=candidate;
+            for(int i=1;i<10;i++)reviewed[i]=Expertise(i)/10;
+        }
+        Resize();
+    }
+    void Resize(){
+        Array.Resize(ref xp,Names.Length);Array.Resize(ref learned,Names.Length);
+        Array.Resize(ref reviewed,Names.Length);Array.Resize(ref raises,Names.Length);
+        Array.Resize(ref orders,MaxBays);
+        Array.Resize(ref levels,MaxBays);
+        int old=offers.Length;
+        Array.Resize(ref offers,Capacity);
+        for(int i=old;i<offers.Length;i++)offers[i]=-1;
+        Array.Resize(ref parked,Capacity);Array.Resize(ref styles,Capacity);Array.Resize(ref tickets,Capacity);
+    }
+    void Legacy(){
         if(version>=5)return;
         if(version==4){
             version=5;
@@ -51,7 +78,7 @@ public class Shop {
             return;
         }
         version=5;tutorial=0;clock*=10;refreshAt*=10;quality=1;
-        learned=new int[10];styles=new int[3];tickets=new int[3];parked=new long[3];
+        learned=new int[Names.Length];styles=new int[3];tickets=new int[3];parked=new long[3];
         for(int w=1;w<10;w++)if(Hired(w))learned[w]=5;
         NormalizeOrders();
         foreach(var o in orders)if(o!=null){o.duration*=10;o.end*=10;o.begin=o.end-o.duration;}
@@ -82,32 +109,51 @@ public class Shop {
         return true;
     }
     public Order[] orders=new Order[MaxBays];
-    public int Bays=>levels[2]>0?3:levels[1]>0?2:1;
-    public int BayCost=>(int)Math.Ceiling((Bays==1?550:2400)*Multiplier);
+    public int Bays{get{int b=0;while(b<levels.Length&&levels[b]>0)b++;return b;}}
+    public static int Spaces(int bays)=>bays<=2?3:bays<=4?6:bays<=8?10:bays<=12?16:24;
+    public int Capacity=>Spaces(Bays);
+    public static float Stall(int i)=>i<3?-7.7f+i*2.65f:(i-2.5f)*6.6f;
+    public int Travel(int slot,int b)=>26+(int)Math.Ceiling(Math.Abs(Stall(slot)-6.6*b)*1.2);
+    public bool Ready(int b)=>b>=0&&b<Bays&&orders[b]==null&&(construction!=b||clock>=builtAt);
+    public bool Building=>clock<builtAt;
+    public int BayCost=>(int)Math.Ceiling((Bays==1?550:2400*(decimal)Math.Pow(1.6,Bays-2))*Multiplier);
     public int Gear(int bay)=>Math.Min(3,levels[bay]/100);
-    public int Layout=>location*512+Bays+4*Gear(0)+16*Gear(1)+64*Gear(2);
+    public long Layout{
+        get{long n=((location+1)*32+Bays)*2+(Building?1:0);for(int i=0;i<MaxBays;i++)n=n*4+(i<Bays?Gear(i):0);return n;}
+    }
     public static int Customer(int job,int style){
         int d=Rank(job);
         return d==0?style%2:d==1?3:d==2?2+2*(style%2):4+style%2;
     }
     public static int Rank(int job)=>Class[job];
     public static int Pay(int job)=>Fees[job];
-    public static int Wage(int w)=>Rates[w];
-    public static int Grade(int w)=>w<=3?0:w<=6?1:w<=8?2:3;
-    public int Expertise(int w)=>Math.Min(100,Base[w]+xp[w]);
+    public int Wage(int w)=>Rates[Portrait(w)]+raises[w]*100;
+    public bool RaiseDue(int w)=>Hired(w)&&reviewed[w]>0&&Expertise(w)/10>reviewed[w];
+    public int Request{
+        get{for(int w=1;w<Names.Length;w++)if(RaiseDue(w)&&Assignment(w)<0)return w;return 0;}
+    }
+    public bool Answer(int w,bool accept){
+        if(!RaiseDue(w)||Assignment(w)>=0)return false;
+        reviewed[w]=Expertise(w)/10;
+        if(accept)raises[w]++;
+        else employees&=~(1<<w);
+        return true;
+    }
+    public static int Grade(int w)=>Portrait(w)<=3?0:Portrait(w)<=6?1:Portrait(w)<=8?2:3;
+    public int Expertise(int w)=>Math.Min(100,Base[Portrait(w)]+xp[w]);
     public bool Hired(int w)=>w>0&&(employees&(1<<w))!=0;
     public int Count{get{int count=0;for(int i=1;i<Names.Length;i++)if(Hired(i))count++;return count;}}
-    public int Payroll{get{int n=manager>0?ManagerRate(manager):0;for(int i=1;i<Names.Length;i++)if(Hired(i))n+=Rates[i];return n;}}
-    public bool Hiring=>location>0||successes>=3&&levels[0]>1;
+    public int Payroll{get{int n=manager>0?ManagerRate(manager):0;for(int i=1;i<Names.Length;i++)if(Hired(i))n+=Wage(i);return n;}}
+    public bool Hiring=>Managers||location>0||successes>=3&&levels[0]>1;
     public int Assignment(int w){
         for(int i=0;i<Bays;i++)if(orders[i]!=null&&!orders[i].canceled&&orders[i].worker==w)return i;
         return -1;
     }
-    public bool Free(int w)=>(w==Owner||Hired(w))&&Assignment(w)<0;
+    public bool Free(int w)=>(w==Owner||Hired(w)&&!RaiseDue(w))&&Assignment(w)<0;
     public int BayFor(int job){
         int best=-1;
         for(int i=0;i<Bays;i++)
-            if(orders[i]==null&&Gear(i)>=Tier[job]&&(best<0||levels[i]>levels[best]))best=i;
+            if(Ready(i)&&Gear(i)>=Tier[job]&&(best<0||levels[i]>levels[best]))best=i;
         return best;
     }
     public bool Eligible(int job,int w)=>job>=0&&w>=0&&w<Names.Length&&Free(w)&&BayFor(job)>=0;
@@ -150,9 +196,9 @@ public class Shop {
         return gear==3?8:10;
     }
     public bool Waiting(int i)=>offers[i]>=0&&clock>=parked[i];
-    public int WaitingCount{get{int n=0;for(int i=0;i<3;i++)if(Waiting(i))n++;return n;}}
+    public int WaitingCount{get{int n=0;for(int i=0;i<Capacity;i++)if(Waiting(i))n++;return n;}}
     public bool Start(int slot,int w){
-        if(slot<0||slot>=3||!Waiting(slot))return false;
+        if(slot<0||slot>=Capacity||!Waiting(slot))return false;
         int j=offers[slot];
         if(!Eligible(j,w))return false;
         if(tutorial!=0&&tutorial!=6){
@@ -160,7 +206,7 @@ public class Shop {
             if(!guided)return false;
         }
         int b=BayFor(j),duration=TimeFor(j,w),risk=Risk(j,w);
-        long begin=Reserve(34+12*b);
+        long begin=Reserve(Travel(slot,b));
         orders[b]=new Order{slot=slot,style=styles[slot],job=j,worker=w,duration=duration,
             begin=begin,end=begin+duration,manual=w==Owner,risk=risk,failed=w!=Owner&&Roll(100)<risk};
         offers[slot]=-1;parked[slot]=begin;
@@ -179,7 +225,8 @@ public class Shop {
         }else successes++;
         if(tutorial==4){pending=lastPay;tutorial=5;}
         else cash+=lastPay;
-        rating=Math.Round(Math.Min(5,Math.Max(1,rating+(o.failed?-.01*Loss[rank]:rank==0?0:.1))),2);
+        rating=Math.Round(Math.Min(5,Math.Max(1,rating+(o.failed?-.01*Loss[rank]:rank==0?0:location==0?.5:.1))),2);
+        if(o.worker>0)reviewed[o.worker]=Math.Max(reviewed[o.worker],Expertise(o.worker)/10);
         xp[o.worker]+=o.failed?1:2+rank;
         learned[o.worker]++;
     }
@@ -188,7 +235,7 @@ public class Shop {
         cash+=pending;pending=0;tutorial=7;
     }
     public long Price(int b,int steps=1){
-        if(b<0||b>=Bays||steps<1||steps>10||levels[b]+steps>400)return -1;
+        if(b<0||b>=Bays||Building&&b==construction||steps<1||steps>10||levels[b]+steps>400)return -1;
         long sum=0;
         for(int l=levels[b];l<levels[b]+steps;l++)
             sum+=(long)Math.Ceiling(6m*(decimal)Math.Pow(1.08,l-1)*Multiplier);
@@ -200,8 +247,10 @@ public class Shop {
         cash-=price;levels[b]+=steps;if(b==0&&tutorial==6)tutorial=0;return true;
     }
     public bool Expand(){
-        if(Bays>=MaxBays||cash<BayCost)return false;
-        int b=Bays;cash-=BayCost;levels[b]=1;return true;
+        if(Building||Bays>=MaxBays||cash<BayCost)return false;
+        int b=Bays;cash-=BayCost;
+        Array.Resize(ref levels,MaxBays);levels[b]=1;Resize();
+        construction=b;builtAt=clock+24;return true;
     }
     void Recruiters(){
         Array.Clear(applicants,0,applicants.Length);
@@ -209,19 +258,20 @@ public class Shop {
         for(int k=0;k<3;k++){
             int best=0,bestScore=-1;
             for(int w=1;w<Names.Length;w++){
-                if(Hired(w)||Array.IndexOf(applicants,w)>=0)continue;
-                int score=Roll(100)+(w<=top?120:0)+(int)((rating-1)*w*4);
+                if(w>9&&CrewLimit==6||Hired(w)||Array.IndexOf(applicants,w)>=0)continue;
+                int skill=Portrait(w);
+                int score=Roll(100)+(skill<=top?120:0)+(int)((rating-1)*skill*4);
                 if(score>bestScore){best=w;bestScore=score;}
             }
             applicants[k]=best;
         }
         refreshAt=clock+10*RefreshSeconds;
     }
-    public bool CanHire(int w)=>Hiring&&w>0&&w<Names.Length&&!Hired(w)&&Count<6&&
-        Array.IndexOf(applicants,w)>=0&&cash>=Payroll+Rates[w];
+    public bool CanHire(int w)=>Hiring&&w>0&&w<Names.Length&&!Hired(w)&&Count<CrewLimit&&
+        Array.IndexOf(applicants,w)>=0&&cash>=Payroll+Wage(w);
     public bool Hire(int w){
         if(!CanHire(w))return false;
-        employees|=1<<w;
+        employees|=1<<w;reviewed[w]=Expertise(w)/10;
         applicants[Array.IndexOf(applicants,w)]=0;
         return true;
     }
@@ -235,15 +285,44 @@ public class Shop {
         // Unity serializes null inline orders as zero-filled instances.
         for(int b=0;b<orders.Length;b++)if(orders[b]!=null&&orders[b].duration<=0)orders[b]=null;
     }
-    public bool CanManage=>manager==0&&candidate>0&&Managers&&cash>=Payroll+ManagerRate(candidate);
-    public void HireManager(){
-        if(!CanManage)return;
-        manager=candidate;candidate=0;automatic=true;
+    public void UnlockManagers(){
+        if(Managers)return;
+        int start=Math.Max(1,Math.Min(3,(int)rating-1));
+        for(int k=0;k<3;k++)leads[k]=start+k;
+        managerAt=clock+ManagerPeriod;
+    }
+    public bool CanManage(int k)=>manager==0&&Managers&&k>=0&&k<3&&leads[k]>0&&cash>=Payroll+ManagerRate(leads[k]);
+    public void HireManager(int k=0){
+        if(!CanManage(k))return;
+        manager=leads[k];leads[k]=0;automatic=false;
+    }
+    void Recruitment(){
+        if(Hiring&&clock>=refreshAt)Recruiters();
+        if(location==0&&rating>=2)UnlockManagers();
+        if(Managers&&clock>=managerAt){
+            int vacancy=Array.IndexOf(leads,0);
+            if(vacancy>=0&&manager==0)leads[vacancy]=Math.Max(1,Math.Min(5,(int)rating-1+Roll(2)));
+            managerAt+=((clock-managerAt)/ManagerPeriod+1)*ManagerPeriod;
+        }
+    }
+    // Move the service timeline forward without fabricating work during downtime.
+    public void PauseWork(long now){
+        long gap=now-clock;if(gap<=0)return;
+        foreach(var o in orders)if(o!=null){
+            o.begin+=gap;o.end+=gap;if(o.exit>0)o.exit+=gap;if(o.retry>0)o.retry+=gap;
+        }
+        for(int i=0;i<parked.Length;i++)if(parked[i]>0)parked[i]+=gap;
+        lane+=gap;nextArrival+=gap;dispatchAt+=gap;
+        clock=now;Recruitment();
+    }
+    public void PayrollFor(long elapsed){
+        long due=elapsed*Payroll+wageRemainder;
+        cash-=due/36000;wageRemainder=due%36000;
     }
     void Dispatch(){
         dispatchAt=clock+60-10*manager;
         int best=-1,slot=-1,score=int.MinValue;
-        for(int i=0;i<3;i++)if(Waiting(i)){
+        for(int i=0;i<Capacity;i++)if(Waiting(i)){
             int j=offers[i];
             for(int w=1;w<Names.Length;w++){
                 if(!Eligible(j,w)||Warning(j,w)||Risk(j,w)>Target[Rank(j)]+1)continue;
@@ -254,12 +333,12 @@ public class Shop {
         if(slot>=0)Start(slot,best);
     }
     public void Tick(long now){
+        if(levels.Length!=MaxBays||offers.Length!=Capacity)Resize();
         NormalizeOrders();
         rating=Math.Max(1,Math.Min(5,rating));
         if(clock==0){clock=now;nextArrival=now+(long)Math.Ceiling(10*Interval);}
         if(now<clock)return;
-        long due=(now-clock)*Payroll+wageRemainder;
-        cash-=due/36000;wageRemainder=due%36000;clock=now;
+        PayrollFor(now-clock);clock=now;
         for(int i=0;i<Bays;i++){
             var o=orders[i];
             if(o==null||o.NeedsInput||o.end>clock)continue;
@@ -272,15 +351,10 @@ public class Shop {
             }
             if(clock>=o.exit)orders[i]=null;
         }
-        if(Hiring&&clock>=refreshAt)Recruiters();
-        if(rating>=3&&!Managers)managerAt=clock+ManagerPeriod;
-        if(Managers&&clock>=managerAt){
-            if(manager==0&&candidate==0)candidate=Math.Max(1,Math.Min(5,(int)rating-1+Roll(2)));
-            managerAt=clock+ManagerPeriod;
-        }
+        Recruitment();
         if(clock>=nextArrival){
-            int i=0;while(i<3&&(offers[i]>=0||parked[i]>clock))i++;
-            if(i<3){
+            int i=0;while(i<Capacity&&(offers[i]>=0||parked[i]>clock))i++;
+            if(i<Capacity){
                 offers[i]=Draw();styles[i]=Roll(30);tickets[i]=++serial;
                 parked[i]=Reserve(51);
                 nextArrival=clock+(long)Math.Ceiling(10*Interval);

@@ -3,7 +3,7 @@ public partial class Redline {
     string promo="",result="";
     bool editing;
 
-    AudioSource music,engine,click;
+    AudioSource music,click;
     AudioSource Tone(int kind){
         var source=gameObject.AddComponent<AudioSource>();
         int count=kind==0?176400:kind==1?22050:1764;
@@ -22,10 +22,10 @@ public partial class Redline {
         if(source.loop){source.volume=0;source.Play();}
         return source;
     }
-    void SoundSetup(){music=Tone(0);engine=Tone(1);click=Tone(2);}
+    void SoundSetup(){music=Tone(0);GarageSound();click=Tone(2);}
     void SoundStep(){
         music.volume=company.music*.2f;
-        engine.volume=s.Dyno?scene.load*company.effects*.16f:0;engine.pitch=.8f+scene.load*1.7f;
+        Vehicles();
         click.volume=company.effects*.2f;
     }
     void Click(){
@@ -89,6 +89,7 @@ public partial class Redline {
         Text("Your progress and promo history are stored",33,top+125,324,25,14);
         Text("in your game save on this device.",33,top+151,324,25,14);
         Text("Payment alerts appear inside the game.",33,top+177,324,25,14);
+        Text("On iOS, apple.com supplies network time.",33,top+203,324,24,14);
         Text("City Builder Bits by Kay Lousberg • CC0",33,top+227,324,28,14,Faint);
         Text("Built with Blender and Unity",33,top+254,324,28,14,Faint);
         Button("Back to settings",31,top+307,328,()=>Open(ScreenId.Settings));

@@ -11,7 +11,7 @@ public partial class Diorama {
     Transform world;
     Light sun;
     readonly List<Material> lamps=new List<Material>();
-    int layout=-1;
+    long layout=-1;
     public Diorama(Camera camera,Shader lit){
         cam=camera;shader=lit;
         cam.clearFlags=CameraClearFlags.SolidColor;

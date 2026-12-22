@@ -85,36 +85,37 @@ public partial class Diorama {
     void Street(Transform t,float x,float z,bool across){
         var r=Group("Avenue",t,x,0,z);
         if(!across)r.localRotation=Quaternion.Euler(0,90,0);
-        Box(r,Pave,0,-.15f,0,165,.24f,11);
-        Box(r,Asphalt,0,-.047f,0,165,.068f,7.36f);
-        for(int i=-17;i<18;i++){
+        Box(r,Pave,across?75:0,-.15f,0,across?320:165,.24f,11);
+        Box(r,Asphalt,across?75:0,-.047f,0,across?320:165,.068f,7.36f);
+        for(int i=-17;i<(across?49:18);i++){
             Box(r,Cream,i*4.8f,.004f,0,2,.014f,.123f);
             for(int a=-1;a<=1;a+=2){
                 float q=i*4.8f;
-                if(across?(Mathf.Abs(q+15)<6||z<0&&a>0&&q>=-9.6f&&q<17):
+                if(across?(Mathf.Abs(q+15)<6||z<0&&a>0&&q>=-9.6f&&q<apronEnd):
                     Mathf.Abs(q-13)<6||Mathf.Abs(q+16)<6||Mathf.Abs(q+31)<4)continue;
                 Box(r,Pave,i*4.8f,.034f,a*4.56f,4.76f,.121f,1.82f);
                 Box(r,Cream,i*4.8f,.068f,a*3.68f,4.76f,.13f,.18f);
             }
         }
     }
+    float apronEnd;
     void Neighborhood(){
         var t=Group("Harbor district",world);
-        Box(t,Grass,0,-.45f,0,180,.58f,180);
+        Box(t,Grass,72,-.45f,0,340,.58f,180);
         Street(t,0,-13,true);Street(t,-15,0,false);Street(t,0,16,true);
         for(int k=0;k<8;k++)Box(t,Light,-10,.023f,-16.12f+.89f*k,1.81f,.03f,.45f);
         site=new SitePlan();Interchange(t);
         int id=0;
-        for(int i=-4;i<=4;i++){
+        for(int i=-4;i<=Mathf.CeilToInt(apronEnd/11)+3;i++){
             float x=i*11;
             House(t,x,38,id++);
             House(t,x,-26,6+id);
         }
         for(int i=-1;i<2;i++){
-            House(t,-27,i*10,1+i);House(t,27,i*10,3+i);
+            House(t,-27,i*10,1+i);House(t,156,i*10,3+i);
         }
         if(site.Place(20,25,2,2))Part(t,"Tower",Cream).localPosition=V(20,0,25);
-        for(int k=-13;k<=13;k++){
+        for(int k=-13;k<=Mathf.CeilToInt(apronEnd/3.36f)+8;k++){
             Tree(t,k*3.36f,8.97f,.76f);
             Tree(t,k*3.36f,-19.92f,.79f);
             Tree(t,k*3.36f,25,.96f);
@@ -126,9 +127,9 @@ public partial class Diorama {
             var arm=gates[k]=Group("Crossing barrier",world,x,1.44f,z);
             for(int j=0;j<11;j++)Box(arm,j%2==0?Red:Cream,-a*(j+.5f)*.87f,0,0,.87f,.15f,.14f);
         }
-        for(int a=-1;a<=1;a+=2)Box(t,Steel,0,.17f,31+a*.88f,150,.16f,.16f);
-        for(int i=-50;i<51;i++)Box(t,"765346",i*1.4f,.022f,31,.32f,.2f,3);
-        for(int i=-3;i<=3;i++){
+        for(int a=-1;a<=1;a+=2)Box(t,Steel,70,.17f,31+a*.88f,310,.16f,.16f);
+        for(int i=-50;i<151;i++)Box(t,"765346",i*1.4f,.022f,31,.32f,.2f,3);
+        for(int i=-3;i<=Mathf.CeilToInt(apronEnd/12)+2;i++){
             float x=5+12*i;
             if(!site.Place(x,-18.75f,.12f,.14f))continue;
             Box(t,Dark,x,2.44f,-18.75f,.14f,4.88f,.14f);
@@ -153,6 +154,13 @@ public partial class Diorama {
         float x=6.6f*i;
         var b=Group("Bay",t,x,0,2.44f);
         Box(b,Steel,0,.01f,0,6.58f,.16f,7.6f);
+        // Cutaway steel structure, with a rear roof strip over the tool wall.
+        Box(b,Steel,0,4.08f,3.08f,6.59f,.22f,1.68f);
+        for(int side=-1;side<=1;side+=2){
+            Box(b,Dark,side*3.17f,2.02f,-3.28f,.14f,4,.17f);
+            Box(b,s.Dyno?Cobalt:Teal,side*3.17f,4,-.42f,.16f,.22f,5.98f);
+            Box(b,Gold,side*3.17f,.42f,-3.28f,.18f,.72f,.2f);
+        }
         if(s.Dyno){Cell(b,s.Gear(i));return;}
         for(int j=0;j<8;j++)for(int k=0;k<9;k++)
             Box(b,(j+k)%2==0?"AEBABC":"BAC3BF",-2.87f+j*.82f,.084f,-3.36f+k*.84f,.811f,.055f,.83f);
@@ -185,8 +193,8 @@ public partial class Diorama {
     void Lot(Shop s){
         var t=Group("Dock 17",world);
         float edge=3.4f+6.6f*(s.Bays-1);
-        Box(t,"D7B98B",4,-.084f,-.25f,26,.156f,15.05f);
-        Box(t,"B39872",4,-.043f,2.9f,26,.085f,8.37f);
+        Box(t,"D7B98B",(apronEnd-9)/2,-.084f,-.25f,apronEnd+9,.156f,15.05f);
+        Box(t,"B39872",(apronEnd-9)/2,-.043f,2.9f,apronEnd+9,.085f,8.37f);
         for(int i=0;i<325;i++){
             float x=Mathf.Repeat(3.512f*i+.035f*i*i,24.87f)-8.78f,z=Mathf.Repeat(5.834f*i,13.86f)-7.15f;
             Box(t,i%2==0?"BD9E78":"E3C899",x,.007f,z,.08f+i%4*.048f,.019f,.105f);
@@ -199,14 +207,23 @@ public partial class Diorama {
         }
         for(int i=0;i<4;i++)Box(t,Cream,-9.025f+i*2.65f,.031f,-3.94f,.105f,.045f,4.66f);
         for(int i=0;i<3;i++)Box(t,Steel,-7.7f+i*2.65f,.106f,-1.58f,1.69f,.21f,.26f);
-        for(int i=0;i<s.Bays;i++)Workshop(t,s,i);
+        for(int i=3;i<s.Capacity;i++){
+            float x=Shop.Stall(i);
+            for(int a=-1;a<=1;a+=2)Box(t,Cream,x+a*1.34f,.031f,-3.94f,.1f,.045f,4.66f);
+            Box(t,Steel,x,.106f,-1.58f,1.69f,.21f,.26f);
+        }
+        Box(t,"9C927F",(apronEnd-9)/2,-.016f,-8.05f,apronEnd+9,.031f,2.6f);
+        for(int i=0;i<s.Bays;i++){
+            if(s.Building&&i==s.construction)continue;
+            Workshop(t,s,i);
+        }
         for(int i=0;i<2;i++){
             float x=i==0?-8.76f:edge;
             for(int j=0;j<7;j++)Box(t,"936045",x,.66f,7-j*1.12f,.16f,1.39f,.16f);
             for(int j=0;j<2;j++)Box(t,"C48452",x,.4f+j*.58f,3.66f,.144f,.21f,6.81f);
         }
         for(int j=0;j<2;j++)Box(t,"95614C",(edge-8.76f)/2,.41f+j*.55f,7.12f,edge+8.76f,.24f,.14f);
-        if(s.Bays<3){
+        if(s.Bays<Shop.MaxBays){
             Sign(t,"+ BAY",Pine,edge+2.22f,1.62f,.58f,.146f);
             Box(t,"79503A",edge+2.22f,.55f,.66f,.16f,1.3f,.18f);
 

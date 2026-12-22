@@ -41,12 +41,12 @@ class Run {
         for(int k=0;k<=5;k++){
             int eta=s.TimeFor(1,w),learned=s.learned[w];
             s.learned[w]=5;Check(eta-s.TimeFor(1,w)==(k<5?100:0),"learning ETA");
-            s.learned[w]=learned;Service(s,1,w);
+            s.learned[w]=learned;Service(s,1,w);if(s.RaiseDue(w))s.Answer(w,true);
         }
         Check(s.Start(1,w)&&s.Fire(w)&&s.Assignment(w)<0,"cancel and fire");
         s=Ready();
-        for(int k=0;k<40;k++){
-            Service(s,6);Check(s.rating==Math.Round(1+.1*(k+1),2),"rating steps");
+        for(int k=0;k<8;k++){
+            Service(s,6);Check(s.rating==1+.5*(k+1),"rating steps");
         }
         Service(s,6);Check(s.rating==5,"rating ceiling");
         for(int i=0;i<4;i++){
@@ -76,13 +76,16 @@ class Run {
             }
             Console.WriteLine(r+" stars "+string.Join(", ",results));
         }
-        s=Ready();s.rating=3;s.Tick(105);
+        s=Ready();s.location=2;
+        foreach(int j in new[]{6,9,10})Service(s,j);
+        Check(s.rating==1.3,"franchise unchanged");
+        s=Ready();s.rating=1.99;s.Tick(102);Check(!s.Managers,"locked below two");
+        s.rating=2;s.Tick(105);
         long at=s.managerAt;
-        s.Tick(at-1);Check(s.candidate==0&&at==18105,"manager wait");
-        s.Tick(at);Check(s.candidate>=2,"candidate");s.candidate=0;
-        s.Tick(at+17999);Check(s.candidate==0,"reject wait");
-        s.Tick(at+18000);s.HireManager();
-        Check(s.manager>0&&s.candidate==0&&s.automatic,"manager hired");
+        Check(Array.TrueForAll(s.leads,n=>n>0)&&at==18105,"three immediate managers");
+        s.leads[0]=s.leads[1]=0;s.Tick(at-1);Check(s.leads[0]==0,"no early refill");
+        s.Tick(at);Check(s.leads[0]>0&&s.leads[1]==0,"one per window");
+        s.HireManager();Check(s.manager>0&&!s.automatic&&s.leads[0]==0,"manual until enabled");
         s.employees=2;s.automatic=false;s.Tick(s.clock+1);Check(s.Free(0),"manual mode");
         s.offers=new[]{10,10,10};s.automatic=true;s.Tick(s.clock+1);
         Check(s.Free(1),"no risky dispatch");
@@ -117,9 +120,50 @@ class Run {
         Check(c.Visit(0,0)&&home==c.Active&&home.levels[0]==1&&home.Count==0,"return home");
         c.Tick(1000);
         Check(c.Find(4).earned>0&&home.earned==0&&c.Find(7).earned>c.Find(4).earned,"background income");
+        foreach(int minutes in new[]{30,90,240,4320}){
+            var off=Ready();off.employees=2;off.xp[1]=88;off.reviewed[1]=10;
+            off.manager=4;off.automatic=true;long start=off.clock;
+            var firm=new Company(off);long initialCash=off.cash;
+            firm.Resume(start+600*minutes);
+            Check(firm.pendingReport&&firm.completed>0&&firm.gross>0&&off.cash==initialCash,"held earnings");
+            int cap=Math.Min(120,minutes);
+            Check(firm.wages==off.Payroll*cap/60&&firm.counted==cap*600&&firm.away==minutes*600,"offline cap and wages");
+            Console.WriteLine(minutes+" minutes away, "+firm.completed+" jobs, gross "+firm.gross+", wages "+firm.wages);
+            long net=firm.gross-firm.wages;firm.Claim();firm.Claim();
+            Check(off.cash==initialCash+net,"single claim");
+            long previous=off.clock;
+            firm.Resume(start);Check(off.clock==previous&&!firm.pendingReport,"rollback ignored");
+        }
+        var paused=Ready();paused.employees=2;paused.Start(0,1);
+        var idle=new Company(paused);long remaining=paused.orders[0].end-paused.clock;
+        idle.Resume(999999);
+        Check(paused.done==0&&idle.gross==0&&paused.orders[0].end-paused.clock==remaining,"unmanaged work frozen");
+        var worker=Ready();worker.employees=2;worker.xp[1]=6;
+        Service(worker,0,1);Check(worker.Request==1&&worker.Wage(1)==8&&!worker.Free(1),"review due");
+        Check(worker.Answer(1,true)&&worker.Wage(1)==108&&worker.Free(1)&&!worker.Answer(1,true),"one permanent raise");
+        for(int i=0;i<5;i++)Service(worker,0,1);
+        Check(worker.Request==1&&worker.Answer(1,false)&&!worker.Hired(1)&&worker.done==6,"decline after completed work");
+        var campus=Ready();campus.cash=1000000000;
+        for(int b=1;b<=20;b++){
+            Check(campus.Bays==b&&campus.offers.Length==(b<=2?3:b<=4?6:b<=8?10:b<=12?16:24),"capacity stage");
+            if(b==20)break;
+            Check(campus.Expand()&&!campus.Ready(b),"construction reserve");
+            campus.Tick(campus.builtAt);Check(campus.Ready(b),"ready");
+        }
+        Check(!campus.Expand(),"flagship bound");
+        campus.rating=5;campus.Tick(campus.clock+1);campus.Tick(campus.clock+1);
+        for(int i=1;i<=20;i++){
+            campus.Tick(campus.refreshAt);
+            Check(campus.Hire(campus.applicants[0]),"flagship hire "+i);
+        }
+        Check(campus.Count==20&&campus.Hired(20),"all bays staffed");
+        long[] money={999,1000,25500,1000000,2500000,1000000000,100000000000,1000000000000};
+        string[] compact={"$999","$1K","$25.5K","$1M","$2.5M","$1B","$100B","$1T"};
+        for(int i=0;i<money.Length;i++)Check(Company.Money(money[i])==compact[i],"money "+i);
+        Check(Company.Money(25500,true)=="$25,500","purchase quote");
         var site=new SitePlan();
         Check(!site.Place(30,-13,1,1)&&!site.Place(5,31,1,1)&&!site.Place(4,-6,1,1),"reserves");
-        Check(site.Place(26,2,4,4)&&!site.Place(29,2,1,1),"structure overlap");
+        Check(site.Place(156,2,4,4)&&!site.Place(159,2,1,1),"structure overlap");
         Console.WriteLine(count+" checks passed");
     }
 }

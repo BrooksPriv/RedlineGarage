@@ -9,12 +9,12 @@ public partial class Redline : MonoBehaviour {
     Shop s;
     Company company;
     [Serializable] class Legacy {public double cash;}
-    bool Valid(Shop shop)=>shop!=null&&shop.levels?.Length==3&&shop.levels[0]>0&&shop.offers?.Length==3&&shop.xp?.Length==10&&shop.orders?.Length==3&&shop.applicants?.Length==3;
+    bool Valid(Shop shop)=>shop!=null&&shop.levels?.Length>=1&&shop.levels[0]>0&&shop.offers?.Length>=3&&shop.xp?.Length>=10&&shop.orders?.Length>=3&&shop.applicants?.Length==3;
     Diorama scene;
     string path,note;
     float saveAt,toastEnd,progress,fade=1,boot;
     bool ready,painted;
-    long Now=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()/100;
+
     readonly Dictionary<string,Texture2D> images=new Dictionary<string,Texture2D>();
     void Awake(){
         Application.targetFrameRate=60;
@@ -61,7 +61,7 @@ public partial class Redline : MonoBehaviour {
         }
         if(company==null)company=new Company(s);
         SoundSetup();
-        Advance();progress=.25f;
+        yield return SyncTime();progress=.25f;
         yield return null;
         foreach(var image in Resources.LoadAll<Texture2D>("Interface"))images[image.name]=image;
         progress=.43f;
@@ -93,7 +93,7 @@ public partial class Redline : MonoBehaviour {
     }
     void OnApplicationPause(bool paused){
         if(!ready)return;
-        if(paused){drag=false;holding=false;Save();}else Advance();
+        if(paused){drag=false;holding=false;Save();}else if(!settling)StartCoroutine(SyncTime());
     }
     void OnApplicationQuit()=>Save();
     void Advance(){
@@ -111,13 +111,13 @@ public partial class Redline : MonoBehaviour {
         note=text;toastEnd=Time.unscaledTime+seconds;
     }
 
-    enum ScreenId {World,Jobs,Assign,Crew,Hire,Shop,Fire,Settings,Franchise,Credits}
+    enum ScreenId {World,Jobs,Assign,Crew,Hire,Shop,Fire,Settings,Franchise,Credits,Purchase,Managers,Raise,Activities,Offline}
     ScreenId page;
     float reveal,scroll,maxScroll;
     bool closing,drag,moved;
     int ticket;
     bool managers;
-    int slot,chosen=-1,dismiss,steps=1;
+    int firstSlot,slot,chosen=-1,dismiss,steps=1;
     Vector2 origin,previous;
     Rect panel,clip;
     struct Target {public Rect rect;public Action press;}
@@ -126,13 +126,19 @@ public partial class Redline : MonoBehaviour {
     float H=>Screen.safeArea.height/Scale;
     Vector2 screenOrigin=>new Vector2(Screen.safeArea.center.x-195*Scale,Screen.height-Screen.safeArea.yMax);
     void Open(ScreenId next){
+        if(next==ScreenId.Jobs)firstSlot=0;
         if(next==ScreenId.Jobs&&s.tutorial==1){s.tutorial=2;Save();}
-        if(next==ScreenId.Franchise)company.selected=s.location;
+        if(next==ScreenId.Franchise)InitMap();
         page=next;closing=false;scroll=0;maxScroll=0;
     }
-    void Close(){closing=true;editing=false;}
+    void Close(){
+        if(page==ScreenId.Offline&&company.pendingReport||page==ScreenId.Raise&&reviewSite.RaiseDue(reviewer))return;
+        if(page==ScreenId.Managers||page==ScreenId.Hire&&managers)company.managerLesson=0;
+        if(page==ScreenId.Purchase&&scene.preview&&!s.Building)scene.Center();
+        scene.preview=false;closing=true;editing=false;
+    }
     void Update(){
-        if(!ready)return;
+        if(!ready||settling)return;
         fade=Mathf.MoveTowards(fade,0,Time.unscaledDeltaTime*2.8f);
         if(Now!=s.clock)Advance();
         if(page==ScreenId.Assign&&!closing&&(!s.Waiting(slot)||ticket!=s.tickets[slot]))Open(ScreenId.Jobs);
@@ -140,6 +146,7 @@ public partial class Redline : MonoBehaviour {
         scene.franchiseOpen=company.unlocked;scene.Show(s);
         reveal=Mathf.MoveTowards(reveal,closing||page==ScreenId.World?0:1,Time.unscaledDeltaTime*5.7f);
         if(closing&&reveal==0){page=ScreenId.World;closing=false;}
+        Prompts();
         SoundStep();
         if(fade==0&&!closing){
             if(editing)CodeInput();
@@ -152,6 +159,8 @@ public partial class Redline : MonoBehaviour {
         var pos=(new Vector2(raw.x,Screen.height-raw.y)-screenOrigin)/Scale;
         bool modal=page!=ScreenId.World;
         if(modal&&reveal<1)return;
+        bool map=page==ScreenId.Franchise&&company.unlocked;
+        if(map&&MapInput(pos))return;
         if(!modal&&Input.touchCount==2){
             Touch a=Input.GetTouch(0),b=Input.GetTouch(1);
             scene.zoom=Mathf.Clamp(scene.zoom*Vector2.Distance(a.position-a.deltaPosition,b.position-b.deltaPosition)/Mathf.Max(1,Vector2.Distance(a.position,b.position)),.46f,1.46f);
@@ -164,7 +173,8 @@ public partial class Redline : MonoBehaviour {
         if(!drag)return;
         if((pos-origin).sqrMagnitude>49)moved=true;
         if(moved){
-            if(modal&&clip.Contains(origin))scroll=Mathf.Clamp(scroll+previous.y-pos.y,0,maxScroll);
+            if(map&&mapRect.Contains(origin))MoveMap(pos-previous);
+            else if(modal&&clip.Contains(origin))scroll=Mathf.Clamp(scroll+previous.y-pos.y,0,maxScroll);
             if(!modal&&origin.y>75&&origin.y<H-87)scene.Pan(new Vector2(pos.x-previous.x,previous.y-pos.y)*Scale);
         }
         previous=pos;
@@ -177,11 +187,11 @@ public partial class Redline : MonoBehaviour {
                 hit.press();Click();Save();return;
             }
         }
-        if(modal){if(!panel.Contains(pos))Close();return;}
+        if(modal){if(!panel.Contains(pos)){Close();Save();}return;}
         if(s.tutorial==9)return;
         if(pos.y<75||pos.y>H-87)return;
         int kind=scene.Pick(raw,s,out int item);
-        if(kind==0){Open(ScreenId.Jobs);slot=item;}
+        if(kind==0){Open(ScreenId.Jobs);if(s.tutorial==0)firstSlot=item;}
         if(kind==3)Open(ScreenId.Franchise);
         if(kind==1)Open(ScreenId.Crew);
         if(kind==2){Open(ScreenId.Shop);scroll=item*161;}

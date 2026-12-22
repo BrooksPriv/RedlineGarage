@@ -9,8 +9,8 @@ public partial class Redline {
         while(fade>0)yield return null;
         s.tutorial=0;s.employees=126;s.cash=150000;
         s.levels=new[]{100,200,300};s.rating=5;s.successes=15;
-        s.Tick(s.clock+1);s.candidate=5;s.offers=new[]{8,6,2};s.styles=new[]{1,4,2};
-        s.parked=new long[3];chosen=1;dismiss=1;slot=0;ticket=s.tickets[0];
+        s.Tick(s.clock+1);company.managerAccess=true;s.offers[0]=8;s.offers[1]=6;s.offers[2]=2;s.styles[0]=1;
+        s.parked=new long[s.Capacity];chosen=1;dismiss=1;slot=0;ticket=s.tickets[0];
         Shop.Names[1]="Alexandria Fernández-Williams";
         IEnumerator Snap(ScreenId id,string name,bool bottom=false){
             Open(id);reveal=1;yield return new WaitForEndOfFrame();
@@ -41,6 +41,14 @@ public partial class Redline {
         yield return Snap(ScreenId.Credits,"credits");
         company.unlocked=false;s.rating=4;yield return Snap(ScreenId.Franchise,"locked");
         company.unlocked=true;yield return Snap(ScreenId.Franchise,"map");
+        yield return Snap(ScreenId.Activities,"activities");
+        company.managerLesson=1;celebration=Time.unscaledTime-2;yield return Snap(ScreenId.Managers,"unlock");
+        company.managerLesson=3;yield return Snap(ScreenId.Managers,"managerLesson");
+        company.managerLesson=0;
+        reviewSite=s;reviewer=1;yield return Snap(ScreenId.Raise,"raise");
+        company.away=144000;company.counted=72000;company.completed=235;company.gross=1234567;company.wages=990;company.delta=1.5;
+        yield return Snap(ScreenId.Offline,"offline");
+        Confirm("Expand",s.Bays,s.BayCost);yield return Snap(ScreenId.Purchase,"preview");
         Debug.Log("QA complete "+Screen.width+"x"+Screen.height);Application.Quit();
     }
 }

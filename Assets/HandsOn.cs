@@ -7,7 +7,7 @@ public partial class Redline {
         {5,1,0},{2,0,4},{0,2,4},{5,3,4},{3,0,4}
     };
     static readonly int[] Sequence={0,3,1,4,2};
-    int TaskId(Shop.Order o)=>s.Dyno?(o.stage==0?1:o.stage==1?2:4):Tasks[o.job,o.stage];
+    int TaskId(Shop.Order o)=>Tasks[o.job,o.stage];
     float heldAt;
     bool holding;
     Vector2 finger;
@@ -23,6 +23,7 @@ public partial class Redline {
         if(s.clock<o.begin||s.clock<o.retry){holding=false;return;}
         var raw=Input.mousePosition;
         finger=(new Vector2(raw.x,Screen.height-raw.y)-screenOrigin)/Scale-new Vector2(0,Tray);
+        if(s.Dyno){TuneInput(o);return;}
         int task=TaskId(o);
         if(Input.GetMouseButtonDown(0)){
             holding=new Rect(27,72,336,137).Contains(finger);
@@ -44,6 +45,7 @@ public partial class Redline {
         }
         holding=false;wiped=0;
         bool accepted=s.Repair(ok,task==0);
+        if(accepted)Play(task==0?Fx.Ratchet:Fx.Impact);
         Click();
         if(!accepted)Notify("Try again • Full payment protected",.85f);
         else if(!o.NeedsInput){
@@ -62,6 +64,7 @@ public partial class Redline {
             Text("Your controls will appear when parked.",30,y+116,330,33,14,Faint,1);
             return;
         }
+        if(s.Dyno){Instruments(o,y);return;}
         int task=TaskId(o);
         string instruction=task==0?"Tap the glowing bolts in order":task==1?(s.Dyno?"Hold throttle and release in green":"Hold pressure and release in green"):
             task==2?(s.Dyno?"Drag the sensor into the socket":"Drag the part into the socket"):task==3?"Wipe across all five oil spots":

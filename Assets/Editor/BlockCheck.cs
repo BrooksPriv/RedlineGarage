@@ -19,8 +19,9 @@ public static class BlockCheck {
         s=Reload();s.Collect();s.Upgrade(0);s.tutorial=0;
         s.Tick(s.clock+100);
         s.rating=3;s.successes=3;s.Tick(s.clock+1);s=Reload();
-        if(!s.Hire(s.applicants[0])||!s.Expand()||!s.Expand())throw new System.Exception("Expansion");
-        for(int i=0;i<3;i++)s.levels[i]=100*(i+1);
+        if(!s.Hire(s.applicants[0])||!s.Expand())throw new System.Exception("Second bay");
+        s.Tick(s.clock+25);if(!s.Expand())throw new System.Exception("Expansion");
+        s.Tick(s.clock+25);for(int i=0;i<3;i++)s.levels[i]=100*(i+1);
         s.xp[0]=80;s.offers[0]=7;s.parked[0]=s.clock;
         if(!s.Start(0,0))throw new System.Exception("Engine service");
         s=Reload();scene.Show(s);
@@ -28,6 +29,18 @@ public static class BlockCheck {
         for(int i=0;i<700;i++){s.Tick(s.clock+1);scene.Show(s);}
         Routes(scene);
         FranchiseCheck(scene);
+        var campus=new Shop{tutorial=0,cash=2000000000,employees=126,rating=5};
+        campus.Tick(500);
+        for(int k=1;k<20;k++){
+            if(!campus.Expand())throw new System.Exception("Build "+k);
+            campus.Tick(campus.clock+25);
+        }
+        campus.Tick(campus.clock+5000);
+        for(int k=0;k<24;k++){campus.offers[k]=k%3;campus.parked[k]=0;}
+        campus.levels[19]=310;
+        if(!campus.Start(21,1)||campus.Assignment(1)!=19)throw new System.Exception("Far bay route");
+        for(int i=0;i<380;i+=3){campus.Tick(campus.clock+3);scene.Show(campus);}
+        Debug.Log("Flagship checked");
         Debug.Log("Block check complete");
     }
     // Separating-axis check for the customer and passing-traffic footprints.

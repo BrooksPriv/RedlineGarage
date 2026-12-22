@@ -7,11 +7,11 @@ public partial class Diorama {
         public Person owner;
         public Transform jack,arms,crane,cable,oil,battery,pad,rag,pan,can,booth;
         public Vector3 workerStart;
-        public bool painted;public float spin;public Transform[] rotors,chart,fans;
+        public bool painted;public float spin;public Transform[] rotors,chart,fans;public Transform straps;
         public Transform[] particles=new Transform[14];
     }
-    Station[] bays=new Station[3];
-    Vehicle[] queue=new Vehicle[3];
+    Station[] bays=new Station[Shop.MaxBays];
+    Vehicle[] queue=new Vehicle[24];
     float tick;
     long second;
     public float zoom=1;
@@ -20,7 +20,7 @@ public partial class Diorama {
     static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
     static float Ramp(float t,float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
     static float Pulse(float t,float a,float b,float c,float d)=>Ramp(t,a,b)-Ramp(t,c,d);
-    static Vector3 Parking(int i)=>V(-7.7f+i*2.65f,.05f,-3.94f);
+    static Vector3 Parking(int i)=>V(Shop.Stall(i),.05f,-3.94f);
     Vehicle CustomerCar(Shop s,int j,int style){
         int rank=Shop.Rank(j);
         var v=MakeCar(s.Dyno?4+style%2:Shop.Customer(j,style),rank==3?Gold:Paint[(style+j)%6]);
@@ -63,7 +63,7 @@ public partial class Diorama {
     }
     void Customers(Shop s,float time){
         fraction=Mathf.Min(.999f,(time-tick)*10);
-        for(int i=0;i<3;i++){
+        for(int i=0;i<s.Capacity;i++){
             int job=s.offers[i];
             var v=queue[i];
             if(job<0){if(v!=null)v.root.gameObject.SetActive(false);continue;}
@@ -77,7 +77,7 @@ public partial class Diorama {
             Vector3 stall=Parking(i);
             var corner=V(stall.x,.05f,-11.05f);
             float turn=Ramp(u,37,42);
-            var p=u<39?Vector3.Lerp(V(72,0,-11.05f),corner,u/39):Vector3.Lerp(corner,stall,Ramp(u,39,51));
+            var p=u<39?Vector3.Lerp(V(Mathf.Max(72,apronEnd+52),0,-11.05f),corner,u/39):Vector3.Lerp(corner,stall,Ramp(u,39,51));
             Place(v,p,-90+90*turn,Mathf.Min(51,u)*163,24*Mathf.Sin(turn*Mathf.PI));
         }
     }
@@ -87,11 +87,11 @@ public partial class Diorama {
             var start=Parking(o.slot);
             var a=V(start.x,.08f,-9.23f);
             var b=V(center.x,.08f,-9.23f);
-            float d=34+12*i-left;
+            int travel=s.Travel(o.slot,i);float d=travel-left;
             float turn=Ramp(d,6,10);
             float straighten=Ramp(18-left,0,5);
-            var p=d<8?Vector3.Lerp(start,a,d/8):left>16?Vector3.Lerp(a,b,(d-8)/(10+12*i)):Vector3.Lerp(b,center,1-left/16);
-            Place(car,p,-90*turn-90*straighten,-Mathf.Max(0,d)*101,22*Mathf.Sin(turn*Mathf.PI));
+            var p=d<8?Vector3.Lerp(start,a,d/8):left>16?Vector3.Lerp(a,b,(d-8)/(travel-24)):Vector3.Lerp(b,center,1-left/16);
+            Place(car,p,(start.x<b.x?-90:90)*(turn+straighten),-Mathf.Max(0,d)*101,22*Mathf.Sin(turn*Mathf.PI));
         }else if(o.exit>0){
             float d=62+4*i+(s.clock-o.exit)+fraction;
             var bend=V(center.x,.04f,-11.05f);
@@ -139,20 +139,23 @@ public partial class Diorama {
     }
     void Reset(Shop s){
         Clear(world);world=Group("Dock 17",null);layout=s.Layout;
+        apronEnd=Mathf.Max(17,Shop.Stall(s.Capacity-1)+2,6.6f*s.Bays+4);
         Neighborhood();Lot(s);
         for(int i=0;i<s.Bays;i++)BuildStation(i,s);
-        for(int i=0;i<staff.Length;i++)staff[i]=Actor(Shop.Uniform[i]);
-        for(int i=0;i<3;i++)queue[i]=null;
+        for(int i=0;i<staff.Length;i++)staff[i]=Actor(Shop.Uniform[Shop.Portrait(i)]);
+        System.Array.Clear(queue,0,queue.Length);
+        BuildPreview();
     }
     void Idle(Shop s,float t){
+        int position=0;
         for(int w=0;w<staff.Length;w++){
             var a=staff[w];
             a.root.gameObject.SetActive(w==Shop.Owner||s.Hired(w));
             if(!s.Free(w))continue;
             float u=Mathf.PingPong(t*.125f+w*.41f,1);
-            float x=w==0?-2.47f:w==1?2.56f:w==2?-4.38f:(w-3)*1.27f-5.8f;
+            float x=w==0?-2.47f:w==1?2.56f:-7.4f+position++*Mathf.Min(5.5f,(s.Bays*6.6f+2)/s.CrewLimit);
             Vector3 start=w<2?V(x,.11f,4.41f):V(x,0,-1.13f);
-            Vector3 end=w<2?V(x,.11f,-.45f):V(x+2.2f,0,-1.18f);
+            Vector3 end=w<2?V(x,.11f,-.45f):V(x+Mathf.Min(2.2f,s.Bays*.68f),0,-1.18f);
             float f=Ramp(u,.14f,.76f);
             bool walking=f>0&&f<1;
             a.Pose(Vector3.Lerp(start,end,f),walking?(w<2?180:90)+(Mathf.Repeat(t*.125f+w*.41f,2)>1?180:0):0,
@@ -254,7 +257,7 @@ public partial class Diorama {
         path=Vector3.Lerp(path,V(1.64f,0,-2.64f),Mathf.Clamp01((reach-.5f)*3));
         path=Vector3.Lerp(path,task,Mathf.Clamp01((reach-.833f)*6));
         var tech=staff[o.worker];
-        var next=Vector3.Lerp(b.workerStart,center+path,o.exit>0?1:Ramp(s.clock-o.begin+fraction,-30,0));
+        var next=WalkIn(b,center,path,o,i,s);
         Vector3 heading=next-tech.root.position;
         bool moving=t<.128f||reach>0&&reach<.999f;
         float yaw=moving?Mathf.Atan2(heading.x,heading.z)*Mathf.Rad2Deg:reach>.99f?-90:0;

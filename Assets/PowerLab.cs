@@ -3,7 +3,7 @@ using UnityEngine;
 public partial class Diorama {
     public static readonly Vector3 ExitPoint=new Vector3(-6,3.8f,9.55f);
     const string Neon="54DBFF",Cobalt="225CB2";
-    public float load;
+    public float load,throttle=.12f;
     public bool franchiseOpen;
     Transform barrier;
     void Interchange(Transform t){
@@ -48,6 +48,11 @@ public partial class Diorama {
             Box(drum,Gold,0,.25f,0,3.12f,.05f,.075f);
         }
         for(int i=0;i<10;i++)b.chart[i]=Box(t,i<8?Neon:Gold,-1.73f+.38f*i,1.5f,3.23f,.25f,.21f,.12f);
+        b.straps=Group("Ratchet straps",t);
+        for(int side=-1;side<=1;side+=2)for(int axle=-1;axle<=1;axle+=2){
+            Box(b.straps,Gold,side*1.34f,.33f,axle*1.34f,.87f,.064f,.095f).localRotation=Quaternion.Euler(0,0,-side*27);
+            Box(b.straps,Dark,side*1.67f,.18f,axle*1.34f,.23f,.12f,.21f);
+        }
         b.fans=new Transform[2];
         for(int i=0;i<2;i++){
             var fan=b.fans[i]=Group("Cooling fan",t,i==0?-2.13f:2.13f,.72f,-2.96f);
@@ -56,7 +61,8 @@ public partial class Diorama {
     }
     void RunCell(Shop s,Station b,int i,float time,int job){
         var o=b.order;
-        float rpm=job<0?0:.28f+.71f*Mathf.PingPong(time*(.31f+.04f*job),1);
+        b.straps.gameObject.SetActive(job>=0);
+        float rpm=job<0?0:o.manual?throttle:.28f+.71f*Mathf.PingPong(time*(.31f+.04f*job),1);
         load=Mathf.Max(load,rpm);
         b.spin+=rpm*Time.deltaTime*950;
         foreach(var r in b.rotors)r.localRotation=Quaternion.Euler(b.spin,0,0);
@@ -71,9 +77,9 @@ public partial class Diorama {
             p.gameObject.SetActive(job>=0&&k<4+s.quality*4);
             if(job<0)continue;
             float u=Mathf.Repeat(time*1.7f+.157f*k,1);
-            p.localPosition=V((k%2==0?-1:1)*(.39f+u*.4f),.38f+u*.85f,2+u);
+            p.localPosition=V((k%2==0?-1:1)*(.39f+u*.4f),.38f+u*(.85f+rpm),2+u);
             p.localScale=Vector3.one*(.22f*rpm*(1-u));
-            p.GetComponent<Renderer>().sharedMaterial=mats[k%3==0?Neon:Light];
+            p.GetComponent<Renderer>().sharedMaterial=mats[rpm>.85f&&k%3==0?Gold:k%2==0?Steel:Light];
         }
         if(o==null)return;
         var center=V(i*6.6f,.30f,2.44f);
@@ -82,6 +88,6 @@ public partial class Diorama {
             b.car.Roll(-b.spin);
             b.car.body.localPosition=V(0,.027f*Mathf.Sin(time*39)*rpm,0);
         }
-        if(!o.canceled)staff[o.worker].Pose(Vector3.Lerp(b.workerStart,center+V(-2.12f,0,1.58f),Ramp(s.clock-o.begin+fraction,-30,0)),60,job<0?Mathf.Sin(time*10):0,false,rpm);
+        if(!o.canceled)staff[o.worker].Pose(WalkIn(b,center,V(-2.12f,0,1.58f),o,i,s),60,job<0?Mathf.Sin(time*10):0,false,rpm);
     }
 }
