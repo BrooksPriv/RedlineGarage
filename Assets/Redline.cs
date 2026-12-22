@@ -7,6 +7,9 @@ using UnityEngine;
 public partial class Redline : MonoBehaviour {
     public Shader paintShader;
     Shop s;
+    Company company;
+    [Serializable] class Legacy {public double cash;}
+    bool Valid(Shop shop)=>shop!=null&&shop.levels?.Length==3&&shop.levels[0]>0&&shop.offers?.Length==3&&shop.xp?.Length==10&&shop.orders?.Length==3&&shop.applicants?.Length==3;
     Diorama scene;
     string path,note;
     float saveAt,toastEnd,progress,fade=1,boot;
@@ -37,16 +40,27 @@ public partial class Redline : MonoBehaviour {
         foreach(var file in new[]{path,path+".bak"}){
             if(!File.Exists(file))continue;
             try{
-                var candidate=JsonUtility.FromJson<Shop>(File.ReadAllText(file));
-                if(candidate!=null&&candidate.orders?.Length==3&&candidate.levels?.Length==3&&candidate.offers?.Length==3&&candidate.xp?.Length==10&&candidate.applicants?.Length==3&&candidate.levels[0]>0){
-                    s=candidate;if(!File.ReadAllText(file).Contains("\"version\""))s.version=3;s.Migrate();break;
+                string json=File.ReadAllText(file);
+                if(json.Contains("\"sites\"")){
+                    var c=JsonUtility.FromJson<Company>(json);
+                    if(c?.sites==null||c.current<0||c.current>=c.sites.Length||!Array.TrueForAll(c.sites,Valid))continue;
+                    company=c;s=c.Active;
+                }else{
+                    var old=JsonUtility.FromJson<Shop>(json);
+                    if(!Valid(old))continue;
+                    if(!json.Contains("\"version\""))old.version=3;
+                    old.cash=(long)Math.Floor(JsonUtility.FromJson<Legacy>(json).cash);
+                    old.Migrate();s=old;
                 }
+                break;
             }catch(Exception e){Debug.LogWarning(e.Message);}
         }
         if(s==null){
             s=new Shop();
             if(File.Exists(path)||File.Exists(path+".bak")||File.Exists(Path.Combine(Application.persistentDataPath,"garage-v1.json")))s.tutorial=0;
         }
+        if(company==null)company=new Company(s);
+        SoundSetup();
         Advance();progress=.25f;
         yield return null;
         foreach(var image in Resources.LoadAll<Texture2D>("Interface"))images[image.name]=image;
@@ -55,32 +69,37 @@ public partial class Redline : MonoBehaviour {
         scene=new Diorama(GetComponent<Camera>(),paintShader);
         progress=.61f;
         yield return null;
-        scene.Show(s);progress=.88f;
+        scene.franchiseOpen=company.unlocked;scene.Show(s);progress=.88f;
         while(!painted)yield return null;
         // Keep the cover up until a complete frame of the ready interface has rendered.
         yield return new WaitForEndOfFrame();
         progress=1;
         while(Time.realtimeSinceStartup-boot<2.35f||displayProgress<.999f)yield return null;
+        if(s.tutorial==2||s.tutorial==10)Open(ScreenId.Jobs);
+        if((s.tutorial==3||s.tutorial==11)&&s.Waiting(0)){
+            slot=0;ticket=s.tickets[0];chosen=s.tutorial==11?0:-1;Open(ScreenId.Assign);
+        }
         ready=true;Save();
     }
     void Save(){
         if(!ready)return;
         saveAt=Time.unscaledTime+12;
         try{
-            File.WriteAllText(path+".new",JsonUtility.ToJson(s));
+            File.WriteAllText(path+".new",JsonUtility.ToJson(company));
             if(File.Exists(path))File.Replace(path+".new",path,path+".bak");
             else File.Move(path+".new",path);
         }catch(Exception e){Debug.LogError(e);Notify("Could not save. Check device storage.");}
-        finally{s.NormalizeOrders();}
+        finally{foreach(var property in company.sites)property.NormalizeOrders();}
     }
     void OnApplicationPause(bool paused){
         if(!ready)return;
-        if(paused){drag=false;Save();}else Advance();
+        if(paused){drag=false;holding=false;Save();}else Advance();
     }
     void OnApplicationQuit()=>Save();
     void Advance(){
-        int lost=s.failures,old=s.done;double money=s.cash;
-        s.Tick(Now);
+        int lost=s.failures,old=s.done;long money=s.cash;bool open=company.unlocked;
+        company.Tick(Now);
+        if(!open&&company.unlocked){unlockAt=Time.unscaledTime;Save();}
         if(s.done>old){
             string earned=s.done-old==1?Money(s.lastPay):Money(s.cash-money);
             if(s.failures>lost)Notify(s.failure+" • 25% paid",6);
@@ -92,7 +111,7 @@ public partial class Redline : MonoBehaviour {
         note=text;toastEnd=Time.unscaledTime+seconds;
     }
 
-    enum ScreenId {World,Jobs,Assign,Crew,Hire,Shop,Fire,Settings}
+    enum ScreenId {World,Jobs,Assign,Crew,Hire,Shop,Fire,Settings,Franchise,Credits}
     ScreenId page;
     float reveal,scroll,maxScroll;
     bool closing,drag,moved;
@@ -108,19 +127,25 @@ public partial class Redline : MonoBehaviour {
     Vector2 screenOrigin=>new Vector2(Screen.safeArea.center.x-195*Scale,Screen.height-Screen.safeArea.yMax);
     void Open(ScreenId next){
         if(next==ScreenId.Jobs&&s.tutorial==1){s.tutorial=2;Save();}
+        if(next==ScreenId.Franchise)company.selected=s.location;
         page=next;closing=false;scroll=0;maxScroll=0;
     }
-    void Close(){closing=true;}
+    void Close(){closing=true;editing=false;}
     void Update(){
         if(!ready)return;
         fade=Mathf.MoveTowards(fade,0,Time.unscaledDeltaTime*2.8f);
         if(Now!=s.clock)Advance();
         if(page==ScreenId.Assign&&!closing&&(!s.Waiting(slot)||ticket!=s.tickets[slot]))Open(ScreenId.Jobs);
         if(Time.unscaledTime>=saveAt)Save();
-        scene.Show(s);
+        scene.franchiseOpen=company.unlocked;scene.Show(s);
         reveal=Mathf.MoveTowards(reveal,closing||page==ScreenId.World?0:1,Time.unscaledDeltaTime*5.7f);
         if(closing&&reveal==0){page=ScreenId.World;closing=false;}
-        if(fade==0&&!closing)InputStep();
+        SoundStep();
+        if(fade==0&&!closing){
+            if(editing)CodeInput();
+            if(s.Manual!=null&&page==ScreenId.World)RepairInput(s.Manual);
+            else InputStep();
+        }
     }
     void InputStep(){
         Vector2 raw=Input.mousePosition;
@@ -149,13 +174,15 @@ public partial class Redline : MonoBehaviour {
         for(int i=targets.Count-1;i>=0;i--){
             var hit=targets[i];
             if(hit.rect.Contains(origin)&&hit.rect.Contains(pos)){
-                hit.press();Save();return;
+                hit.press();Click();Save();return;
             }
         }
         if(modal){if(!panel.Contains(pos))Close();return;}
+        if(s.tutorial==9)return;
         if(pos.y<75||pos.y>H-87)return;
         int kind=scene.Pick(raw,s,out int item);
         if(kind==0){Open(ScreenId.Jobs);slot=item;}
+        if(kind==3)Open(ScreenId.Franchise);
         if(kind==1)Open(ScreenId.Crew);
         if(kind==2){Open(ScreenId.Shop);scroll=item*161;}
     }

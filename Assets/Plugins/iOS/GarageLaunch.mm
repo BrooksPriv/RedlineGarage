@@ -26,3 +26,9 @@ extern "C" void GaragePresented() {
         garageCover = nil;
     });
 }
+extern "C" void GarageTap() {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIImpactFeedbackGenerator *feedback = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+        [feedback impactOccurred];
+    });
+}

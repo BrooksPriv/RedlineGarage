@@ -4,8 +4,9 @@ public partial class Diorama {
     public void Show(Shop s){
         if(layout!=s.Layout)Reset(s);
         float t=Time.time;
+        barrier.localRotation=Quaternion.Euler(0,0,Mathf.MoveTowards(barrier.localEulerAngles.z,franchiseOpen?83:0,Time.deltaTime*92));
         if(second!=s.clock){second=s.clock;tick=t;}
-        Customers(s,t);Idle(s,t);
+        load=0;Customers(s,t);Idle(s,t);
         for(int i=0;i<s.Bays;i++)Service(s,i,t);
         for(int i=0;i<traffic.Length;i++){
             // Separate through lanes. The westbound frontage lane is customer-only.
@@ -22,8 +23,8 @@ public partial class Diorama {
             walkers[i].Pose(V(a*(Mathf.Repeat(t*1.33f+12*i,60)-30),.1f,i<3?-17.51f:11.4f),90*a,Mathf.Sin(t*8+i));
         }
         for(int i=0;i<3;i++)train[i].position=V(front-9.33f*i,0,31);
-        float phase=s.stillWeather?0:Mathf.Repeat(t/210f,1),day=.5f+.5f*Mathf.Cos(phase*Mathf.PI*2);
-        bool wet=!s.stillWeather&&Mathf.Repeat(t,126)>96;
+        float phase=Mathf.Repeat(t/210f,1),day=.5f+.5f*Mathf.Cos(phase*Mathf.PI*2);
+        bool wet=Mathf.Repeat(t,126)>96;
         sun.transform.rotation=Quaternion.Euler(29+day*24,-41+Mathf.Sin(phase*6.283f)*61,0);
         sun.intensity=(.36f+.355f*day)*(wet?.56f:1);
         sun.color=Color.Lerp(Tint("829BF8"),Tint("FFE9BD"),Mathf.Clamp01(day*1.6f));
@@ -56,6 +57,7 @@ public partial class Diorama {
         var ray=cam.ScreenPointToRay(point);
         index=0;
         bool Hit(Vector3 p,Vector3 size)=>new Bounds(p,size).IntersectRay(ray);
+        if(Hit(V(-6,2,9.55f),V(5.1f,4.6f,1.5f)))return 3;
         for(int w=1;w<staff.Length;w++)if(s.Hired(w)&&Hit(staff[w].root.position+Vector3.up,V(1.23f,2.2f,1.18f))){index=w;return 1;}
         if(Hit(V(-5.85f,1.7f,2.6f),V(4.97f,3.5f,6.53f)))return 1;
         if(s.Bays<3&&Hit(V(5.62f+6.6f*(s.Bays-1),1.42f,.58f),V(4.27f,3,1.35f))){index=s.Bays;return 2;}

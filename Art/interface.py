@@ -91,3 +91,24 @@ s+=path('M286 681L290 643L308 643L349 680Z','526982')+rect(248,703,25,6,ink,3)+p
 s+='<g transform="translate(300 294) skewX(-12)">'+label(0,7,'REDLINE',100,'10131E',-4)+label(0,0,'REDLINE',100,cream,-4)+rect(-212,19,427,55,'FF8B24',6)+label(4,62,'GARAGE',50,'151925',11)+'</g>'
 s+=path('M278 187L296 149H310L292 187ZM300 187L318 149H332L314 187ZM256 187L274 149H288L270 187Z',orange)
 asset('Launch',s,1024,2048,'0 0 600 1200')
+
+# The route network is drawn under live property pins and price controls.
+atlas=rect(0,0,344,290,'183448',16)
+atlas+='<clipPath id="coast"><rect width="344" height="290" rx="16"/></clipPath><g clip-path="url(#coast)">'
+atlas+=path('M0 11L42 23L58 15L110 33L135 14L160 25L205 3L259 28L326 3L344 12V290H0Z','34504e')
+atlas+=path('M0 87L99 68L174 89L231 54L344 78V150L301 170L195 135L80 169L0 152Z','584a43')
+atlas+=path('M0 217L68 232L153 203L211 233L288 208L344 224V290H0Z','374354')
+atlas+=line('M344 130Q250 141 237 171T161 192Q99 163 77 210T0 222','286080',16)
+for x,y in [(14,111),(94,87),(143,104),(202,81),(319,93),(247,121),(50,100)]:
+    atlas+=path(f'M{x} {y}l12 -19l13 19Z','847264')
+    atlas+=path(f'M{x+8} {y-12}l4 -7l5 7Z','ccc4ac')
+for x in range(0,360,21):
+    atlas+=line(f'M{x} 230l-22 68','4a586b',3)
+for y in [235,249,263,277]:atlas+=line(f'M0 {y}H344','4a586b',3)
+for x in range(10,350,22):
+    atlas+=dot(x,160+x%23,5,'486c5c')+dot(x+6,160+x%23,3,'679178')
+for d in ['M-5 48L59 35L168 55L285 33L346 55','M59 35L77 112L57 183L81 255L210 255L288 180L279 102L285 33','M77 112L182 97L279 102M57 183L172 169L288 180M168 55L182 97L172 169L210 255']:
+    atlas+=line(d,'25323f',8)+line(d,'bba988',3)
+for x,y,t in [(53,12,'HARBOR'),(294,72,'HIGHLANDS'),(43,151,'LAKES'),(290,242,'METRO')]:
+    atlas+=label(x,y,t,9,'e5ebdc',1.2)
+asset('Coast',atlas+'</g>',1032,870,'0 0 344 290')

@@ -7,7 +7,7 @@ public partial class Diorama {
         public Person owner;
         public Transform jack,arms,crane,cable,oil,battery,pad,rag,pan,can,booth;
         public Vector3 workerStart;
-        public bool painted;
+        public bool painted;public float spin;public Transform[] rotors,chart,fans;
         public Transform[] particles=new Transform[14];
     }
     Station[] bays=new Station[3];
@@ -21,10 +21,19 @@ public partial class Diorama {
     static float Ramp(float t,float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
     static float Pulse(float t,float a,float b,float c,float d)=>Ramp(t,a,b)-Ramp(t,c,d);
     static Vector3 Parking(int i)=>V(-7.7f+i*2.65f,.05f,-3.94f);
-    Vehicle CustomerCar(int j,int style){
+    Vehicle CustomerCar(Shop s,int j,int style){
         int rank=Shop.Rank(j);
-        var v=MakeCar(Shop.Customer(j,style),rank==3?Gold:Paint[(style+j)%6]);
-        v.wing.gameObject.SetActive(rank>=2);
+        var v=MakeCar(s.Dyno?4+style%2:Shop.Customer(j,style),rank==3?Gold:Paint[(style+j)%6]);
+        v.wing.gameObject.SetActive(s.Dyno||rank>=2);
+        if(s.Dyno){
+            v.body.localScale=V(1.04f,.86f,1);
+            v.turbo.gameObject.SetActive(true);
+            for(int a=-1;a<=1;a+=2){
+                Box(v.body,Neon,a*.99f,.53f,0,.042f,.18f,3.71f);
+                Box(v.body,Dark,a*.59f,1.39f,-.2f,.21f,.14f,1.35f);
+            }
+            return v;
+        }
         if(rank==1){
             // Tall estate and panel van silhouettes share a chassis.
             Box(v.body,v.paint,0,1.38f,-.58f,1.77f,.69f,2.53f);
@@ -60,7 +69,7 @@ public partial class Diorama {
             if(job<0){if(v!=null)v.root.gameObject.SetActive(false);continue;}
             if(v==null||v.ticket!=s.tickets[i]){
                 if(v!=null)Clear(v.root);
-                queue[i]=v=CustomerCar(job,s.styles[i]);v.ticket=s.tickets[i];
+                queue[i]=v=CustomerCar(s,job,s.styles[i]);v.ticket=s.tickets[i];
             }
             float u=51+(s.clock-s.parked[i])+fraction;
             if(s.parked[i]==0)u=51;
@@ -94,6 +103,12 @@ public partial class Diorama {
         var b=bays[i]=new Station();
         b.owner=Actor("C45791");
         var t=Group("Service station",world,i*6.6f,.14f,2.44f);
+        if(s.Dyno){
+            b.owner.root.gameObject.SetActive(false);
+            Bench(b,t,s.Gear(i));
+            for(int k=0;k<b.particles.Length;k++)b.particles[k]=Box(t,Light,0,0,0,.1f,.1f,.1f);
+            return;
+        }
         b.arms=Group("Lift arms",t);
         for(int a=-1;a<=1;a+=2){
             Box(b.arms,Gold,0,0,a*.81f,2.98f,.14f,.21f);
@@ -150,15 +165,16 @@ public partial class Diorama {
             if(b.car!=null)Clear(b.car.root);
             b.order=o;b.car=null;
             if(o!=null){
-                b.car=CustomerCar(o.job,o.style);
+                b.car=CustomerCar(s,o.job,o.style);
                 b.painted=false;
                 b.workerStart=staff[o.worker].root.position;
             }
         }
         int j=o==null||o.canceled||s.clock<o.begin||o.exit>0?-1:o.job;
+        if(s.Dyno){RunCell(s,b,i,time,j);return;}
         bool swap=j==7||j==8,paint=j==5||j>=8;
         bool wheels=j==2||j==3||j==4;
-        float t=j<0?0:.19f+.8f*Mathf.Clamp01(1-(o.end-s.clock-fraction)/o.duration);
+        float t=j<0?0:o.manual?.32f+.44f*o.Progress:.19f+.8f*Mathf.Clamp01(1-(o.end-s.clock-fraction)/o.duration);
         float lift=Pulse(t,.20f,.29f,.66f,.73f);
         float high=lift*(s.Gear(i)>=2?1.02f:s.Gear(i)==1?.58f:.38f)*(wheels||j==0?1:0);
         b.arms.gameObject.SetActive(s.Gear(i)>=2);

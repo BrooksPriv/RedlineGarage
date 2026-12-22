@@ -42,7 +42,7 @@ public static class GarageBuild {
         PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.iOS,ScriptingImplementation.IL2CPP);
         PlayerSettings.SetArchitecture(UnityEditor.Build.NamedBuildTarget.iOS,1);
         PlayerSettings.iOS.sdkVersion=iOSSdkVersion.DeviceSDK;
-        PlayerSettings.bundleVersion="0.4.0";
+        PlayerSettings.bundleVersion="0.5.0";
         PlayerSettings.SplashScreen.show=false;
         if(!System.IO.File.Exists(SceneFile)){
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,Application.isBatchMode ? NewSceneMode.Single : NewSceneMode.Additive);

@@ -13,7 +13,9 @@ class Run {
         s.offers[0]=j;s.parked[0]=0;
         Check(s.Start(0,worker),"dispatch "+j);
         var o=s.orders[0];o.failed=fail;
-        s.Tick(o.end);s.Tick(o.exit);
+        s.Tick(o.end);
+        while(o.NeedsInput){s.Repair(true);s.Tick(s.clock+5);}
+        s.Tick(o.exit);
     }
     static void Main(){
         var s=new Shop();s.Tick(100);
@@ -22,8 +24,11 @@ class Run {
         s.tutorial=3;
         Check(s.Start(0,0)&&s.tutorial==4&&!s.Start(0,0),"first repair");
         s.Tick(s.orders[0].end);
-        Check(s.pending==85&&s.cash==160&&s.tutorial==5,"payment held");
-        s.Collect();s.Collect();Check(s.cash==245&&s.Upgrade(0)&&s.tutorial==7,"collect once");
+        Check(s.pending==0&&s.Manual!=null&&s.done==0,"manual cannot time out");
+        Check(!s.Repair(false)&&!s.Repair(true),"retry delay");
+        for(int bolt=0;bolt<5;bolt++){s.Tick(s.clock+10);s.Repair(true,true);}
+        Check(s.pending==94&&s.cash==160&&s.tutorial==5,"payment held");
+        s.Collect();s.Collect();Check(s.cash==254&&s.tutorial==7&&s.Upgrade(0),"collect once");
         s.tutorial=0;s.Tick(s.orders[0].exit);
         Service(s,1);Service(s,2);
         Check(s.rating==1&&s.Hiring&&s.Count==0,"easy and hiring");
@@ -46,12 +51,12 @@ class Run {
         Service(s,6);Check(s.rating==5,"rating ceiling");
         for(int i=0;i<4;i++){
             int j=new[]{1,6,9,10}[i];
-            s.rating=3;int old=s.xp[0];
-            Service(s,j,0,true);
-            Check(s.rating==new[]{2.98,2.95,2.9,2.85}[i]&&s.xp[0]>old&&s.lastPay<Shop.Pay(j)&&s.failure!=null,"failure");
+            s.rating=3;s.employees=2;int old=s.xp[1];
+            Service(s,j,1,true);
+            Check(s.rating==new[]{2.98,2.95,2.9,2.85}[i]&&s.xp[1]>old&&s.lastPay<Shop.Pay(j)&&s.failure!=null,"failure");
         }
-        s.rating=1;Service(s,10,0,true);Check(s.rating==1,"floor");
-        int[,] odds={{90,10,0,0},{75,24,1,0},{60,35,5,0},{40,50,10,0},{20,50,20,10}};
+        s.rating=1;Service(s,10,1,true);Check(s.rating==1,"floor");
+        int[,] odds={{80,20,0,0},{75,24,1,0},{60,35,5,0},{40,50,10,0},{20,50,20,10}};
         for(int r=1;r<=5;r++){
             s=new Shop{rating=r,tutorial=0};s.Tick(100);
             int interval=150-(r-1)*35;
@@ -78,18 +83,40 @@ class Run {
         s.Tick(at+17999);Check(s.candidate==0,"reject wait");
         s.Tick(at+18000);s.HireManager();
         Check(s.manager>0&&s.candidate==0&&s.automatic,"manager hired");
-        s.automatic=false;s.Tick(s.clock+1);Check(s.Free(0),"manual mode");
+        s.employees=2;s.automatic=false;s.Tick(s.clock+1);Check(s.Free(0),"manual mode");
         s.offers=new[]{10,10,10};s.automatic=true;s.Tick(s.clock+1);
-        Check(s.Free(0),"no risky dispatch");
-        s.offers[0]=1;s.Tick(s.clock+60);Check(!s.Free(0),"auto dispatch");
+        Check(s.Free(1),"no risky dispatch");
+        s.offers[0]=1;s.Tick(s.clock+60);Check(!s.Free(1)&&s.Free(0),"auto dispatch");
         s=Ready();
-        int price=0;
+        s.cash=10000000000000000L;s.employees=2;long price=0;
         for(int l=1;l<400;l++){
-            int eta=s.TimeFor(10,0);
-            int next=s.Price(0);Check(next>price,"price curve");price=next;
-            Check(s.Upgrade(0)&&eta-s.TimeFor(10,0)==1,"0.1 second");
-            Check(s.Gear(0)==Math.Min(3,(l+1)/100)&&s.TimeFor(0,0)>=60,"safe floor and gear");
+            int eta=s.TimeFor(10,1);
+            long next=s.Price(0);Check(next>=price,"price curve");price=next;
+            Check(s.Upgrade(0)&&eta-s.TimeFor(10,1)==1,"0.1 second");
+            Check(s.Gear(0)==Math.Min(3,(l+1)/100)&&s.TimeFor(0,1)>=60,"safe floor and gear");
         }
+        var c=new Company(Ready());
+        long initial=c.Active.cash;
+        Check(!c.Redeem("not it")&&c.Redeem(" bRoOkS  ")&&!c.Redeem("BROOKS")&&c.Active.cash==initial+100000000000L,"single reward");
+        Check(!c.Visit(5,250000),"locked");
+        c.Active.rating=5;c.Tick(120);
+        Check(c.unlocked&&!c.Visit(10,1000000),"racing locked");
+        var home=c.Active;
+        long[] expected={250000,500000,750000,1500000,2250000,6750000,4500000,20250000,13500000};
+        int[] ids={4,7,2,9,3,5,8,1,6};
+        decimal[] multipliers={1.50m,2m,2.75m,3.75m,5m,5.75m,6.5m,7.25m,8m};
+        for(int k=0;k<9;k++){
+            long balance=c.Active.cash;
+            int id=ids[k];
+            Check(c.Price(id)==expected[k]&&!c.Visit(id,1)&&c.Visit(id,expected[k]),"price by type");
+            Check(c.Active.Multiplier==multipliers[k]&&c.Active.Price(0)==(long)Math.Ceiling(6m*multipliers[k]),"scaling");
+            Check(c.Active.cash==balance-expected[k]&&c.Active.levels[0]==1&&c.Active.employees==0,"independent property");
+            Check(c.Active.Dyno==(id>=6)&&c.Active.Job(0)==(id>=6?"Baseline power test":"Oil service"),"job catalog");
+            c.Active.Upgrade(0);c.Active.employees=2;c.Active.Start(0,1);
+        }
+        Check(c.Visit(0,0)&&home==c.Active&&home.levels[0]==1&&home.Count==0,"return home");
+        c.Tick(1000);
+        Check(c.Find(4).earned>0&&home.earned==0&&c.Find(7).earned>c.Find(4).earned,"background income");
         var site=new SitePlan();
         Check(!site.Place(30,-13,1,1)&&!site.Place(5,31,1,1)&&!site.Place(4,-6,1,1),"reserves");
         Check(site.Place(26,2,4,4)&&!site.Place(29,2,1,1),"structure overlap");

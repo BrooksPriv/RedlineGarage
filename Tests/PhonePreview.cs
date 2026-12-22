@@ -7,7 +7,7 @@ public partial class Redline {
     Rect PhoneArea=>Screen.width==375?new Rect(0,0,375,647):new Rect(0,34,Screen.width,Screen.height-93);
     IEnumerator PhoneScreens(){
         while(fade>0)yield return null;
-        s.stillWeather=true;s.tutorial=0;s.employees=126;s.cash=150000;
+        s.tutorial=0;s.employees=126;s.cash=150000;
         s.levels=new[]{100,200,300};s.rating=5;s.successes=15;
         s.Tick(s.clock+1);s.candidate=5;s.offers=new[]{8,6,2};s.styles=new[]{1,4,2};
         s.parked=new long[3];chosen=1;dismiss=1;slot=0;ticket=s.tickets[0];
@@ -37,6 +37,10 @@ public partial class Redline {
         yield return Snap(ScreenId.Shop,"shop");
         yield return Snap(ScreenId.Fire,"fire");
         yield return Snap(ScreenId.Settings,"settings");
+        editing=true;yield return Snap(ScreenId.Settings,"keypad");editing=false;
+        yield return Snap(ScreenId.Credits,"credits");
+        company.unlocked=false;s.rating=4;yield return Snap(ScreenId.Franchise,"locked");
+        company.unlocked=true;yield return Snap(ScreenId.Franchise,"map");
         Debug.Log("QA complete "+Screen.width+"x"+Screen.height);Application.Quit();
     }
 }

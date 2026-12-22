@@ -1,16 +1,13 @@
-# Redline Garage 0.4
+# Redline Garage 0.5
 
-These captures came from the Unity Linux player in a 540 × 1080 portrait window. The first shift uses a fresh save. The expanded shop uses a test save with five stars and three bays.
+The Unity Linux player captured these scenes during development. The first shift uses a new save. The map and dynamometer use a five-star test save.
 
-| Opening | First shift | First service |
+| Assign | Repair | Collect |
 | --- | --- | --- |
-| ![Illustrated loading screen](Launch.png) | ![Owner and one bay](FirstShift.png) | ![Oil service](Repair.png) |
-| ![Jobs](Jobs.png) | ![Do It Myself](Assignment.png) | ![First payment](Payment.png) |
+| ![Owner assignment](Assignment.png) | ![Interactive bolts](Repair.png) | ![First payment](Payment.png) |
 
-| Manager recruitment | Current crew | Service bays |
+| Highway exit | Franchise map | Power test |
 | --- | --- | --- |
-| ![Manager](Managers.png) | ![Assignments](Crew.png) | ![Equipment](Bays.png) |
+| ![Five-star requirement](Locked.png) | ![Four regions](Map.png) | ![Throttle control](Dyno.png) |
 
-![Three occupied bays](Expanded.png)
-
-[Original visual target for review](Target.png)
+[Code keypad](Keypad.png) · [Locked racing company](RacingPreview.png) · [Original visual target](Target.png)
